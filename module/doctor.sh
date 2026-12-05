@@ -35,8 +35,13 @@ case "$DIGEST" in
         fi ;;
 esac
 
-# 3. keystore2 & TEE injection
+# 3. keystore2 (Android 12+) / keystore (Android 10-11) & TEE injection
+KS_PROC="keystore2"
 KP=$(pidof keystore2 2>/dev/null | awk '{print $1}')
+if [ -z "$KP" ]; then
+    KP=$(pidof keystore 2>/dev/null | awk '{print $1}')
+    [ -n "$KP" ] && KS_PROC="keystore"
+fi
 KS_INJECTED=false
 if [ -n "$KP" ] && [ -r "/proc/$KP/maps" ]; then
     grep -qE '(TEESimulator|TrickyStoreOSS|teesim|tricky_store|inject)' "/proc/$KP/maps" 2>/dev/null && KS_INJECTED=true
@@ -118,9 +123,9 @@ done
 
 _esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 
-printf '{"selinux":"%s","boot_verified":"%s","boot_locked":"%s","vbmeta_digest_ok":%s,"keystore2_pid":"%s","keystore2_injected":%s,"tee_alive":%s,"aswatcher_alive":%s,"ptrace_scope":"%s","pif_patched":%s,"patch_sync":%s,"patch_txt":"%s","patch_pif":"%s","keybox_valid":%s,"keybox_revoked":%s,"keybox_revoked_reason":"%s","keybox_expired":%s,"keybox_crl_checked":%s,"has_backup_keybox":%s,"conflicts":%d}\n' \
+printf '{"selinux":"%s","boot_verified":"%s","boot_locked":"%s","vbmeta_digest_ok":%s,"keystore_proc":"%s","keystore2_pid":"%s","keystore2_injected":%s,"tee_alive":%s,"aswatcher_alive":%s,"ptrace_scope":"%s","pif_patched":%s,"patch_sync":%s,"patch_txt":"%s","patch_pif":"%s","keybox_valid":%s,"keybox_revoked":%s,"keybox_revoked_reason":"%s","keybox_expired":%s,"keybox_crl_checked":%s,"has_backup_keybox":%s,"conflicts":%d}\n' \
     "$(_esc "$SE")" "$(_esc "$BOOT_VERIFIED")" "$(_esc "$BOOT_LOCKED")" "$DIGEST_OK" \
-    "$(_esc "$KP")" "$KS_INJECTED" "$TEE_ALIVE" "$ASW_ALIVE" \
+    "$(_esc "$KS_PROC")" "$(_esc "$KP")" "$KS_INJECTED" "$TEE_ALIVE" "$ASW_ALIVE" \
     "$(_esc "$PTRACE")" "$PIF_PATCHED" "$PATCH_SYNC" \
     "$(_esc "$SP_TXT")" "$(_esc "$SP_PIF")" \
     "$KB_VALID" "$KB_REVOKED" "$(_esc "$KB_REV_REASON")" "$KB_EXPIRED" "$KB_CRL_CHECKED" "$HAS_BACKUP" "$CONFLICTS"

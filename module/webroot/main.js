@@ -148,6 +148,7 @@
     btnRunDoctor: $("btnRunDoctor"),
     docSelinux: $("docSelinux"),
     docBoot: $("docBoot"),
+    docKeystoreLbl: $("docKeystoreLbl"),
     docKeystore: $("docKeystore"),
     docTee: $("docTee"),
     docPatch: $("docPatch"),
@@ -1219,7 +1220,8 @@
       '_man=$(getprop ro.product.manufacturer 2>/dev/null); [ -n "$_man" ] || _man=$(getprop ro.product.vendor.manufacturer 2>/dev/null); echo "DEV_MAN=$_man"',
       '_mdl=$(getprop ro.product.model 2>/dev/null); [ -n "$_mdl" ] || _mdl=$(getprop ro.product.vendor.model 2>/dev/null); [ -n "$_mdl" ] || _mdl=$(getprop ro.product.device 2>/dev/null); echo "DEV_MDL=$_mdl"',
       '_rel=$(getprop ro.build.version.release 2>/dev/null); _sdk=$(getprop ro.build.version.sdk 2>/dev/null); echo "DEV_REL=$_rel"; echo "DEV_SDK=$_sdk"',
-      'if [ -x /data/adb/ksud ] || [ -x /data/adb/ksu/bin/ksud ] || [ "${KSU:-}" = "true" ]; then _kv=$(/data/adb/ksud -V 2>/dev/null || /data/adb/ksu/bin/ksud -V 2>/dev/null || true); case "$_kv" in *SukiSU*|*sukisu*) echo "ROOT_MGR=SukiSU" ;; *Next*|*next*) echo "ROOT_MGR=KernelSU-Next" ;; *) echo "ROOT_MGR=KernelSU" ;; esac; elif [ -x /data/adb/apd ] || [ -x /data/adb/ap/bin/apd ] || [ "${APATCH:-}" = "true" ]; then echo "ROOT_MGR=APatch"; elif command -v magisk >/dev/null 2>&1 || [ -x /data/adb/magisk/busybox ]; then echo "ROOT_MGR=Magisk"; elif [ -d /data/adb/ksu ]; then echo "ROOT_MGR=KernelSU"; elif [ -d /data/adb/ap ]; then echo "ROOT_MGR=APatch"; elif [ -d /data/adb/magisk ]; then echo "ROOT_MGR=Magisk"; else echo "ROOT_MGR=Root"; fi',
+      '_ksu_name() { _kv=$(/data/adb/ksud -V 2>/dev/null || /data/adb/ksu/bin/ksud -V 2>/dev/null || true); case "$_kv" in *SukiSU*|*sukisu*) echo "SukiSU" ;; *Next*|*next*) echo "KernelSU-Next" ;; *) echo "KernelSU" ;; esac; }',
+      'if [ "${KSU:-}" = "true" ]; then echo "ROOT_MGR=$(_ksu_name)"; elif [ "${APATCH:-}" = "true" ]; then echo "ROOT_MGR=APatch"; elif pidof magiskd >/dev/null 2>&1 || [ -n "${MAGISK_VER:-}" ]; then echo "ROOT_MGR=Magisk"; elif [ -x /data/adb/ksud ] || [ -x /data/adb/ksu/bin/ksud ]; then echo "ROOT_MGR=$(_ksu_name)"; elif [ -x /data/adb/apd ] || [ -x /data/adb/ap/bin/apd ]; then echo "ROOT_MGR=APatch"; elif command -v magisk >/dev/null 2>&1 || [ -x /data/adb/magisk/busybox ]; then echo "ROOT_MGR=Magisk"; elif [ -d /data/adb/ksu ]; then echo "ROOT_MGR=KernelSU"; elif [ -d /data/adb/ap ]; then echo "ROOT_MGR=APatch"; elif [ -d /data/adb/magisk ]; then echo "ROOT_MGR=Magisk"; else echo "ROOT_MGR=Root"; fi',
       'grep -m1 "^ATTEST_NAME=" ' + MOD + '/attest.sh 2>/dev/null || echo "ATTEST_NAME=TEESimulator-RS"',
       'grep -E "^(version|description)=" ' + MOD + '/module.prop 2>/dev/null',
       'echo "TGT_COUNT=$(grep -cvE "^[[:space:]]*(#|\\[|$)" ' + CFG + '/target.txt 2>/dev/null || echo 0)"',
@@ -1374,8 +1376,10 @@
       setHealthCell(dom.docBoot, bootOk ? "green/ok" : (d.boot_verified || "check"), bootOk ? "ok" : "warn");
       if (!bootOk) issues.push({ text: "Boot state (" + (d.boot_verified || "?") + "/" + (d.boot_locked || "?") + ") or vbmeta digest incomplete.", level: "warn", fix: "boot", label: "Fix Boot" });
 
+      var ksProc = d.keystore_proc || "keystore2";
+      if (dom.docKeystoreLbl) dom.docKeystoreLbl.textContent = ksProc;
       setHealthCell(dom.docKeystore, d.keystore2_injected ? ("ok (" + d.keystore2_pid + ")") : "NOT HOOKED", d.keystore2_injected ? "ok" : "err");
-      if (!d.keystore2_injected) issues.push({ text: "keystore2 is not hooked (ptrace_scope=" + d.ptrace_scope + ").", level: "err", fix: "tee", label: "Restart TEE" });
+      if (!d.keystore2_injected) issues.push({ text: ksProc + " is not hooked (ptrace_scope=" + d.ptrace_scope + ").", level: "err", fix: "tee", label: "Restart TEE" });
 
       var teeOk = !!d.tee_alive && !!d.aswatcher_alive;
       setHealthCell(dom.docTee, teeOk ? "2 alive" : (d.tee_alive ? "no watch" : "TEE down"), teeOk ? "ok" : (d.tee_alive ? "warn" : "err"));

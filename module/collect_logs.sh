@@ -173,7 +173,7 @@ else
     echo "Magisk: no"
 fi
 # Zygisk providers publish their live injection state in their own description.
-for z in zygisksu rezygisk neozygisk; do
+for z in zygisksu rezygisk neozygisk zygisk_neo; do
     [ -f "/data/adb/modules/$z/module.prop" ] && echo "$z: $(grep -m1 '^description=' "/data/adb/modules/$z/module.prop" | cut -d= -f2-)$([ -f "/data/adb/modules/$z/disable" ] && echo ' [DISABLED]')"
 done
 [ -d /data/adb/modules/zygisk_shamiko ] && echo "shamiko: present$([ -f /data/adb/shamiko/whitelist ] && echo ' (whitelist mode)')"
@@ -214,12 +214,18 @@ fi
 if command -v attest_alive >/dev/null 2>&1; then
     attest_alive 2>/dev/null && echo "engine alive (attest_alive): yes" || echo "engine alive (attest_alive): NO"
 fi
-KP=$(pidof keystore2 2>/dev/null); echo "keystore2 pid: ${KP:-NOT RUNNING}"
-[ -n "$KP" ] && echo "injected into keystore2: $(grep -oE '[^ ]*(TEESimulator|TrickyStoreOSS|teesim|tricky_store|inject)[^ ]*' "/proc/$KP/maps" 2>/dev/null | sort -u | tr '\n' ' ' | grep . || echo 'NOTHING (engine lib not mapped)')"
-echo "--- process ages (a keystore2 younger than the engine lost its injection)"
-ps -A -o PID,ELAPSED,NAME 2>/dev/null | grep -E 'keystore2|TEESimulator|supervisor|aswatcher|gms\.unstable|com\.android\.vending$' \
-    || ps -A 2>/dev/null | grep -E 'keystore2|TEESimulator|gms\.unstable'
-getprop 2>/dev/null | grep -E '^\[(init\.svc\.keystore2|init\.svc\.[^]]*key(mint|master)[^]]*|ro\.hardware\.keystore[^]]*)\]'
+KP=$(pidof keystore2 2>/dev/null | awk '{print $1}')
+KS_NAME="keystore2"
+if [ -z "$KP" ]; then
+    KP=$(pidof keystore 2>/dev/null | awk '{print $1}')
+    [ -n "$KP" ] && KS_NAME="keystore"
+fi
+echo "$KS_NAME pid: ${KP:-NOT RUNNING}"
+[ -n "$KP" ] && echo "injected into $KS_NAME: $(grep -oE '[^ ]*(TEESimulator|TrickyStoreOSS|teesim|tricky_store|inject)[^ ]*' "/proc/$KP/maps" 2>/dev/null | sort -u | tr '\n' ' ' | grep . || echo 'NOTHING (engine lib not mapped)')"
+echo "--- process ages (a keystore younger than the engine lost its injection)"
+ps -A -o PID,ELAPSED,NAME 2>/dev/null | grep -E 'keystore2?|TEESimulator|supervisor|aswatcher|gms\.unstable|com\.android\.vending$' \
+    || ps -A 2>/dev/null | grep -E 'keystore2?|TEESimulator|gms\.unstable'
+getprop 2>/dev/null | grep -E '^\[(init\.svc\.keystore2?|init\.svc\.[^]]*key(mint|master)[^]]*|ro\.hardware\.keystore[^]]*)\]'
 
 sec "Spoofed fingerprint (safe to share)"
 # The engine adapter knows which prop file the zygisk really reads (Fork:

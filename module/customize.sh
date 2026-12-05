@@ -6,8 +6,11 @@ CONFIG_DIR=/data/adb/tricky_store
 if [ "$BOOTMODE" != true ]; then
   abort "install from a root manager, not recovery"
 fi
-if [ "$KSU" = true ] && [ "$KSU_VER_CODE" -lt 10670 ]; then
-  abort "please update KernelSU + manager first"
+if [ "$KSU" = true ]; then
+  case "${KSU_VER_CODE:-}" in
+    ''|*[!0-9]*) ;;
+    *) [ "$KSU_VER_CODE" -lt 10670 ] && abort "please update KernelSU + manager first" ;;
+  esac
 fi
 
 case "$ARCH" in
@@ -176,10 +179,15 @@ if [ "$ENGINE" != "none" ]; then
     ui_print "│  ▲ No Zygisk binary found for $ABI_DIR"
   fi
 
-  if [ "$KSU" = "true" ] \
-       && [ ! -d /data/adb/modules/zygisksu ] && [ ! -d /data/adb/modules/rezygisk ] \
-       && [ ! -d /data/adb/modules/neozygisk ]; then
-    ui_print "│  ▲ Note: Install Zygisk Next/ReZygisk"
+  if [ "$KSU" = "true" ] || [ "$APATCH" = "true" ]; then
+    _has_zygisk=0
+    for _z in zygisksu rezygisk neozygisk zygisk_neo; do
+      if [ -d "/data/adb/modules/$_z" ] && [ ! -f "/data/adb/modules/$_z/disable" ]; then
+        _has_zygisk=1
+        break
+      fi
+    done
+    [ "$_has_zygisk" -eq 0 ] && ui_print "│  ▲ Note: Install Zygisk Next / ReZygisk"
   fi
 fi
 
