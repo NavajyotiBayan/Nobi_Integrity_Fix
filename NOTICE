@@ -1,0 +1,108 @@
+Nobi_Integrity_Fix — Third-Party Notices, Binary Provenance & GPL-3.0 Source Offer
+==============================================================================
+
+Nobi_Integrity_Fix is licensed under the GNU General Public License v3.0
+(see the LICENSE file distributed alongside this NOTICE file).
+
+In accordance with Sections 4, 5, and 6 of the GNU General Public License v3.0,
+this document identifies all third-party components, upstream source
+repositories, binary modifications, and corresponding source availability.
+
+
+1. Corresponding Source Code Offer (GPL-3.0 Section 6)
+-------------------------------------------------------
+All shell scripts, WebUI files, profile configs, and build/verification scripts
+originated for Nobi_Integrity_Fix are available in source form at:
+  https://github.com/NavajyotiBayan/Nobi_Integrity_Fix_OSS
+
+For prebuilt upstream binaries included in the module archive (listed in Section 5),
+upstream corresponding source code is published at the respective upstream
+repositories below, and any modifications applied for Nobi_Integrity_Fix are
+documented in Sections 2 and 3. If any upstream source link becomes unavailable,
+a written request may be submitted via the repository issue tracker or maintainer
+contact on GitHub to receive the corresponding source and patch details.
+
+
+2. TEESimulator-RS / TEESimulator / TrickyStore Components (GPL-3.0)
+--------------------------------------------------------------------
+Packaged binaries:
+  - module/tee_classes.dex
+  - module/lib/arm64-v8a/{libTEESimulator.so,libcertgen.so,libinject.so,libsupervisor.so}
+  - module/lib/armeabi-v7a/{libTEESimulator.so,libinject.so,libsupervisor.so}
+  - module/lib/x86/{libTEESimulator.so,libinject.so,libsupervisor.so}
+  - module/lib/x86_64/{libTEESimulator.so,libinject.so,libsupervisor.so}
+
+Modification disclosure:
+  - module/daemon is modified to load `tee_classes.dex` instead of `classes.dex`
+    so TEESimulator-RS and PlayIntegrityFork can coexist inside
+    /data/adb/modules/tricky_store without DEX filename collision.
+
+Upstream repositories:
+  - Enginex0/TEESimulator-RS (GPL-3.0): https://github.com/Enginex0/TEESimulator-RS
+  - JingMatrix/TEESimulator  (GPL-3.0): https://github.com/JingMatrix/TEESimulator
+
+Preserved upstream NOTICE from TEESimulator / TEESimulator-RS:
+  Source code based on:
+    - https://github.com/5ec1cff/TrickyStore/commit/3a515c5fe1ce4c94d5424305afe2eaf4812a635d
+    - https://github.com/beakthoven/TrickyStoreOSS/commit/8625be6ce55c3ef0f2219f301daec23202017bc0
+
+  Third-party components included upstream:
+    1. Android Open Source Project (AOSP) code — Apache License 2.0
+    2. LSPlt (https://github.com/JingMatrix/LSPlt) — GNU Lesser General Public License v3.0 (LGPL-3.0)
+    3. Linux kernel UAPI binder.h — GNU General Public License v2.0 WITH Linux-syscall-note exception
+       (https://spdx.org/licenses/Linux-syscall-note.html)
+
+
+3. PlayIntegrityFork / PlayIntegrityFix Components (GPL-3.0)
+------------------------------------------------------------
+Upstream repository:
+  - osm0sis/PlayIntegrityFork (GPL-3.0, by osm0sis & chiteroman):
+    https://github.com/osm0sis/PlayIntegrityFork
+
+Packaged upstream binaries and scripts:
+  - module/classes.dex
+  - module/zygisk/arm64-v8a.so
+  - module/zygisk/armeabi-v7a.so
+  - module/autopif4.sh
+  - module/migrate.sh
+  - module/app_replace_list.txt
+  - Adapted script helpers in module/common_func.sh, module/common_setup.sh,
+    and module/rom_spoof_block.sh
+
+Modification disclosure (GPL-3.0 Section 5(a) & Section 6):
+  - module/zygisk/arm64-v8a.so and module/zygisk/armeabi-v7a.so are rebuilt/binary-patched
+    from upstream PlayIntegrityFork binaries with the embedded module directory constant
+    changed in-place from `/data/adb/modules/playintegrityfix` to
+    `/data/adb/modules/tricky_store/////` (same byte length, resolved as
+    `/data/adb/modules/tricky_store`) so both engines read configs/DEX from the
+    single `/data/adb/modules/tricky_store` directory.
+
+
+4. Magisk Installer & Fingerprint Metadata
+------------------------------------------
+  - module/META-INF/com/google/android/update-binary & updater-script:
+    Magisk module installer bootstrap from https://github.com/topjohnwu/Magisk (GPL-3.0).
+  - Pixel Canary fingerprint metadata (module/profiles/*.pif.prop & beta_pif.sh):
+    Public Android Canary preview prop metadata sourced from
+    https://github.com/Vagelis1608/get_the_canary_miner.
+
+
+5. Prebuilt Binary SHA-256 Checksums (v1.0.0)
+---------------------------------------------
+  83c5ca09d9e86d49597a20f12832924500007e10e7c853b41b7ff63ec0070fcc  classes.dex
+  42325e4f41e692236661e43c5e869b1ff0cffe8ce0d57ad12d54c19e2a538d2e  tee_classes.dex
+  f37f5357ba3034812dca6824d53727361d983c927aef0bd07a0681786ad2014c  zygisk/arm64-v8a.so
+  f277bc65e2d8b51226a8ad8926142e1bd717549b24b9dac80e39ce8c329b18b9  zygisk/armeabi-v7a.so
+  c390740852a83ed310f8360d595b8799a59f8be1c844ef66b3c42deb9831ff38  lib/arm64-v8a/libcertgen.so
+  73f567eb91e0f45a4db3fd7ad0d37e2ee29dbe69d62b3e60e171e95131ded3cb  lib/arm64-v8a/libinject.so
+  99abc5a85d458ad68c3c0dee2ca38635abd7545907fc962ccc4ff926ac278cd7  lib/arm64-v8a/libsupervisor.so
+  def773faad2adf100da7041ce588c57d76115a589c7a270324b6c5494f282285  lib/arm64-v8a/libTEESimulator.so
+  f9aa5845a3e29fc938a4961749e71bf64cc48b9b6f6c218cdc2217a8e0618374  lib/armeabi-v7a/libinject.so
+  e44bd456ca710b1e3045ac35413c783c7ba7b14936dbb0425801c446e9ff712b  lib/armeabi-v7a/libsupervisor.so
+  dbfdfce6ac718f3a28872a64e3d0ce4baae92db16b77f88952a6ffa6e609002  lib/armeabi-v7a/libTEESimulator.so
+  b8b28856420a336c096653c80e6651b9f11f4e4043665c810c10e959c1c0b68d  lib/x86/libinject.so
+  d792db2859c70195259ddb12eb8db8b11b25af6f45998989825427eacae91835  lib/x86/libsupervisor.so
+  38d279f45b9302e2d3d065f990aee8c7db487a09f3478f508800c4443a4ca939  lib/x86/libTEESimulator.so
+  6f73b1ceee1722cedfe8b6bb8234deb85de73bf77422887e033c2f6fd318b1a9  lib/x86_64/libinject.so
+  30912f7a57cd3ff1461cf3c132415397065a0ad4ab06265631eaec0915b0b566  lib/x86_64/libsupervisor.so
+  026296756b6defe7779b1de6e70eece462ff1ecde702b76b2d45fd8091c7779e  lib/x86_64/libTEESimulator.so

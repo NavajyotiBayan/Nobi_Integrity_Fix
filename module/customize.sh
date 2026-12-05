@@ -137,7 +137,7 @@ for f in module.prop service.sh post-fs-data.sh action.sh \
          pif_native_fetch.sh logcat_cleanup.sh collect_logs.sh \
          import_pif.sh reapply_spoof.sh reset_defaults.sh \
          pif_fallback_1.prop pif_fallback_2.prop \
-         target.txt daemon \
+         target.txt daemon LICENSE NOTICE \
          $ENGINE_FILES ; do
   install_file "$f" "$MODPATH"
 done

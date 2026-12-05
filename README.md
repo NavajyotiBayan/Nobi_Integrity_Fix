@@ -185,16 +185,19 @@ python3 verify.py
 
 ## Credits & License
 
-Licensed under the [**GNU General Public License v3.0 (GPL-3.0)**](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for development and responsible disclosure guidelines.
+Licensed under the [**GNU General Public License v3.0 (GPL-3.0)**](LICENSE). Third-party attributions, component licenses, SHA-256 binary checksums, and modification disclosures are included in [`NOTICE`](NOTICE) (and packaged inside the flashable module archive). See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for development and responsible disclosure guidelines.
 
-Built around upstream open-source work:
+### Upstream Repositories & Binary Provenance (GPL-3.0 §6)
 
-- **[5ec1cff](https://github.com/5ec1cff)** — TrickyStore & TEESimulator-RS
-- **[JingMatrix](https://github.com/JingMatrix)** — TEESimulator
-- **[chiteroman](https://github.com/chiteroman)** & **[osm0sis](https://github.com/osm0sis)** — PlayIntegrityFix / PlayIntegrityFork
-- **[KOWX712](https://github.com/KOWX712)** — PlayIntegrityFix enhancements
-- **[Vagelis1608](https://github.com/Vagelis1608)** — Android Canary fingerprint tooling
-- **[Nikolas Spyridakis](https://github.com/nikolasspyr)** — Play Integrity API Checker
-- **[tiann](https://github.com/tiann)**, **[bmax121](https://github.com/bmax121)**, **[topjohnwu](https://github.com/topjohnwu)** — KernelSU, APatch, and Magisk
+- **[Enginex0/TEESimulator-RS](https://github.com/Enginex0/TEESimulator-RS)** (GPL-3.0) & **[JingMatrix/TEESimulator](https://github.com/JingMatrix/TEESimulator)** (GPL-3.0) — upstream source for `tee_classes.dex`, `libTEESimulator.so`, `libcertgen.so`, `libinject.so`, and `libsupervisor.so` (incorporating **[5ec1cff/TrickyStore](https://github.com/5ec1cff/TrickyStore)**, AOSP Apache-2.0, `JingMatrix/LSPlt` LGPL-3.0, and Linux kernel UAPI `binder.h`). `module/daemon` invokes `tee_classes.dex` for DEX coexistence.
+- **[osm0sis/PlayIntegrityFork](https://github.com/osm0sis/PlayIntegrityFork)** (GPL-3.0, by `osm0sis` & `chiteroman`) — upstream source for `classes.dex`, `zygisk/arm64-v8a.so`, `zygisk/armeabi-v7a.so`, `autopif4.sh`, `migrate.sh`, `app_replace_list.txt`, and adapted setup/spoof helpers. **Modification notice**: `zygisk/*.so` carries an in-place module path patch (`/data/adb/modules/playintegrityfix` → `/data/adb/modules/tricky_store/////`) so all assets reside cleanly under `/data/adb/modules/tricky_store`.
+- **[topjohnwu/Magisk](https://github.com/topjohnwu/Magisk)** (GPL-3.0) — module installer bootstrap (`update-binary`, `updater-script`).
+- **[Vagelis1608/get_the_canary_miner](https://github.com/Vagelis1608/get_the_canary_miner)** — Android Canary fingerprint prop source (`beta_pif.sh` & bundled Pixel profiles).
+- **[Nikolas Spyridakis / Play Integrity API Checker](https://github.com/nikolasspyr)** — companion Play Integrity test app.
+- **[KernelSU](https://github.com/tiann/KernelSU)** & **[APatch](https://github.com/bmax121/APatch)** — root manager ecosystems.
+
+### Trademark Notice
+
+`Android`, `Google Play`, `Google Pixel`, and `Play Integrity` are trademarks of Google LLC. `KernelSU`, `APatch`, and `Magisk` belong to their respective maintainers. `Nobi_Integrity_Fix` is an independent open-source project and is not affiliated with or endorsed by Google LLC or upstream maintainers.
 
 Maintained by **[NavajyotiBayan](https://github.com/NavajyotiBayan)**.
