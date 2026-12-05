@@ -5,7 +5,7 @@
 If you discover a security or privacy issue (for example: unintended root command injection in WebUI shell bridges, leaked credentials in diagnostic exports, or privilege boundary flaws):
 
 - Please **do not** open a public GitHub issue with exploit details or sensitive payloads.
-- Report it privately via [GitHub Private Vulnerability Reporting](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix_OSS/security/advisories/new) or contact the maintainer directly.
+- Report it privately via [GitHub Private Vulnerability Reporting](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/security/advisories/new) or contact the maintainer directly.
 
 ## Local Storage & Telemetry
 

@@ -13,7 +13,7 @@ repositories, binary modifications, and corresponding source availability.
 -------------------------------------------------------
 All shell scripts, WebUI files, profile configs, and build/verification scripts
 originated for Nobi_Integrity_Fix are available in source form at:
-  https://github.com/NavajyotiBayan/Nobi_Integrity_Fix_OSS
+  https://github.com/NavajyotiBayan/Nobi_Integrity_Fix
 
 For prebuilt upstream binaries included in the module archive (listed in Section 5),
 upstream corresponding source code is published at the respective upstream

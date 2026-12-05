@@ -6,8 +6,8 @@
 
 **Hardware-grade Play Integrity suite pairing `TEESimulator-RS`, `PlayIntegrityFork`, Google CRL checks, and an offline-first WebUI.**
 
-[![Version](https://img.shields.io/badge/Version-v1.0.0-146c2e?style=for-the-badge)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix_OSS/releases)
-[![Android](https://img.shields.io/badge/Android-10%20%E2%80%93%2017%20(API%2029%2B)-0b57d0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix_OSS)
+[![Version](https://img.shields.io/badge/Version-v1.0.0-146c2e?style=for-the-badge)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases)
+[![Android](https://img.shields.io/badge/Android-10%20%E2%80%93%2017%20(API%2029%2B)-0b57d0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix)
 [![Root](https://img.shields.io/badge/Root-KernelSU%20%7C%20APatch%20%7C%20Magisk-394457?style=for-the-badge)](#root-managers--zygisk-support)
 [![License](https://img.shields.io/badge/License-GPL--3.0-282a2f?style=for-the-badge)](LICENSE)
 
@@ -95,7 +95,7 @@ Do **not** install these alongside `Nobi_Integrity_Fix` — `customize.sh` and b
 ## Installation Guide
 
 1. **Set up Zygisk**: Install and enable **Zygisk Next**, **ReZygisk**, **NeoZygisk**, or Magisk built-in Zygisk (see [Zygisk Support](#root-managers--zygisk-support)).
-2. **Download**: Grab the latest `Nobi_Integrity_Fix-v1.0.0.zip` from [**Releases**](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix_OSS/releases).
+2. **Download**: Grab the latest `Nobi_Integrity_Fix-v1.0.0.zip` from [**Releases**](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases).
 3. **Flash in Manager**: Open your Root Manager → **Modules** → **Install from storage** → select the `.zip`. *(Conflicting modules are disabled automatically; your existing `/data/adb/tricky_store/keybox.xml` and `custom.pif.prop` are preserved on upgrades.)*
 4. **Reboot**: Restart your device so `post-fs-data.sh`, `service.sh`, and `TEESimulator-RS` initialize cleanly.
 5. **Open WebUI or Run Action**:
