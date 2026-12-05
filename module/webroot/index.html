@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-palette="auto" data-monet-sync="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#111318" id="metaThemeColor">
+  <title>Nobi Integrity Fix</title>
+  <!-- KernelSU / WebUI-X native Monet dynamic colors & edge-to-edge system insets -->
+  <link rel="stylesheet" type="text/css" href="/internal/colors.css">
+  <link rel="stylesheet" type="text/css" href="/internal/insets.css">
+  <style>
+    /* ==========================================================================
+       Nobi Integrity Fix — Vector-Style Material Design 3 WebUI (v1.0.0)
+       KernelSU Monet (/internal/colors.css) + Edge-to-Edge (/internal/insets.css)
+       ========================================================================== */
+    :root {
+      --font-sans: "Roboto", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --nobi-inset-top: var(--window-inset-top, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+      --nobi-inset-bottom: var(--window-inset-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+
+      /* Semantic Status Roles (Dark Fallback) */
+      --ok: #80da9d;
+      --ok-container: #0f5223;
+      --on-ok-container: #c4eed0;
+      --warn: #ffd166;
+      --warn-container: #5c4300;
+      --on-warn-container: #ffdf9e;
+
+      /* M3 Fallback Palette: Pixel Blue (Dark) */
+      --fb-primary: #a8c7fa;
+      --fb-on-primary: #062e6f;
+      --fb-primary-container: #0842a0;
+      --fb-on-primary-container: #d3e3fd;
+      --fb-secondary-container: #394457;
+      --fb-on-secondary-container: #d6e2ff;
+      --fb-error: #ffb4ab;
+      --fb-error-container: #8c1d18;
+      --fb-on-error-container: #f9dedc;
+      --fb-surface: #111318;
+      --fb-surface-low: #191c20;
+      --fb-surface-mid: #1e2025;
+      --fb-surface-high: #282a2f;
+      --fb-surface-highest: #33353b;
+      --fb-on-surface: #e2e2e9;
+      --fb-on-surface-variant: #c4c6d0;
+      --fb-outline: #8e9099;
+      --fb-outline-variant: #44474e;
+      --fb-inverse-surface: #e2e2e9;
+      --fb-inverse-on-surface: #2f3036;
+      --nobi-ripple: rgba(255, 255, 255, 0.14);
+
+      /* Resolved M3 Tokens (defaults to fallback; Monet overrides when synced) */
+      --nobi-primary: var(--fb-primary);
+      --nobi-on-primary: var(--fb-on-primary);
+      --nobi-primary-container: var(--fb-primary-container);
+      --nobi-on-primary-container: var(--fb-on-primary-container);
+      --nobi-secondary-container: var(--fb-secondary-container);
+      --nobi-on-secondary-container: var(--fb-on-secondary-container);
+      --nobi-error: var(--fb-error);
+      --nobi-error-container: var(--fb-error-container);
+      --nobi-on-error-container: var(--fb-on-error-container);
+      --nobi-surface: var(--fb-surface);
+      --nobi-surface-low: var(--fb-surface-low);
+      --nobi-surface-mid: var(--fb-surface-mid);
+      --nobi-surface-high: var(--fb-surface-high);
+      --nobi-surface-highest: var(--fb-surface-highest);
+      --nobi-on-surface: var(--fb-on-surface);
+      --nobi-on-surface-variant: var(--fb-on-surface-variant);
+      --nobi-outline: var(--fb-outline);
+      --nobi-outline-variant: var(--fb-outline-variant);
+      --nobi-inverse-surface: var(--fb-inverse-surface);
+      --nobi-inverse-on-surface: var(--fb-inverse-on-surface);
+    }
+
+    /* Pixel Blue (Light) */
+    [data-theme="light"] {
+      --ok: #146c2e;
+      --ok-container: #c4eed0;
+      --on-ok-container: #072711;
+      --warn: #7d5700;
+      --warn-container: #ffdf9e;
+      --on-warn-container: #271900;
+
+      --fb-primary: #0b57d0;
+      --fb-on-primary: #ffffff;
+      --fb-primary-container: #d3e3fd;
+      --fb-on-primary-container: #041e49;
+      --fb-secondary-container: #d6e2ff;
+      --fb-on-secondary-container: #0f1d33;
+      --fb-error: #b3261e;
+      --fb-error-container: #f9dedc;
+      --fb-on-error-container: #410e0b;
+      --fb-surface: #f8f9fd;
+      --fb-surface-low: #f2f4fa;
+      --fb-surface-mid: #eceef4;
+      --fb-surface-high: #e6e8ef;
+      --fb-surface-highest: #e0e2e9;
+      --fb-on-surface: #1a1c20;
+      --fb-on-surface-variant: #44474e;
+      --fb-outline: #74777f;
+      --fb-outline-variant: #c4c6cf;
+      --fb-inverse-surface: #2f3036;
+      --fb-inverse-on-surface: #f0f0f7;
+      --nobi-ripple: rgba(0, 0, 0, 0.09);
+    }
+
+    /* KernelSU /internal/colors.css Monet Sync (only when palette=auto AND theme matches host) */
+    [data-palette="auto"][data-monet-sync="1"] {
+      --nobi-primary: var(--md-sys-color-primary, var(--primary, var(--fb-primary)));
+      --nobi-on-primary: var(--md-sys-color-on-primary, var(--onPrimary, var(--fb-on-primary)));
+      --nobi-primary-container: var(--md-sys-color-primary-container, var(--primaryContainer, var(--fb-primary-container)));
+      --nobi-on-primary-container: var(--md-sys-color-on-primary-container, var(--onPrimaryContainer, var(--fb-on-primary-container)));
+      --nobi-secondary-container: var(--md-sys-color-secondary-container, var(--secondaryContainer, var(--fb-secondary-container)));
+      --nobi-on-secondary-container: var(--md-sys-color-on-secondary-container, var(--onSecondaryContainer, var(--fb-on-secondary-container)));
+      --nobi-error: var(--md-sys-color-error, var(--error, var(--fb-error)));
+      --nobi-error-container: var(--md-sys-color-error-container, var(--errorContainer, var(--fb-error-container)));
+      --nobi-on-error-container: var(--md-sys-color-on-error-container, var(--onErrorContainer, var(--fb-on-error-container)));
+      --nobi-surface: var(--md-sys-color-surface, var(--surface, var(--background, var(--fb-surface))));
+      --nobi-surface-low: var(--md-sys-color-surface-container-low, var(--surfaceContainerLow, var(--fb-surface-low)));
+      --nobi-surface-mid: var(--md-sys-color-surface-container, var(--surfaceContainer, var(--fb-surface-mid)));
+      --nobi-surface-high: var(--md-sys-color-surface-container-high, var(--surfaceContainerHigh, var(--fb-surface-high)));
+      --nobi-surface-highest: var(--md-sys-color-surface-container-highest, var(--surfaceContainerHighest, var(--fb-surface-highest)));
+      --nobi-on-surface: var(--md-sys-color-on-surface, var(--onSurface, var(--onBackground, var(--fb-on-surface))));
+      --nobi-on-surface-variant: var(--md-sys-color-on-surface-variant, var(--onSurfaceVariant, var(--fb-on-surface-variant)));
+      --nobi-outline: var(--md-sys-color-outline, var(--outline, var(--fb-outline)));
+      --nobi-outline-variant: var(--md-sys-color-outline-variant, var(--outlineVariant, var(--fb-outline-variant)));
+      --nobi-inverse-surface: var(--md-sys-color-inverse-surface, var(--inverseSurface, var(--fb-inverse-surface)));
+      --nobi-inverse-on-surface: var(--md-sys-color-inverse-on-surface, var(--inverseOnSurface, var(--fb-inverse-on-surface)));
+    }
+
+    /* Fallback M3 Seed Overrides */
+    [data-palette="forest"][data-theme="dark"] {
+      --fb-primary: #8bd6a8; --fb-on-primary: #00391f;
+      --fb-primary-container: #005230; --fb-on-primary-container: #a6f2c2;
+      --fb-secondary-container: #354b3e; --fb-on-secondary-container: #cfe8d6;
+      --fb-surface: #101411; --fb-surface-low: #181d19; --fb-surface-mid: #1c211d;
+      --fb-surface-high: #262b27; --fb-surface-highest: #313632; --fb-outline-variant: #414942;
+    }
+    [data-palette="forest"][data-theme="light"] {
+      --fb-primary: #1c6b45; --fb-on-primary: #ffffff;
+      --fb-primary-container: #a6f2c2; --fb-on-primary-container: #002110;
+      --fb-secondary-container: #cfe8d6; --fb-on-secondary-container: #0b1f14;
+      --fb-surface: #f6fbf6; --fb-surface-low: #f0f5f0; --fb-surface-mid: #eaefea;
+      --fb-surface-high: #e4e9e4; --fb-surface-highest: #dee4df; --fb-outline-variant: #c1c9c0;
+    }
+    [data-palette="sunset"][data-theme="dark"] {
+      --fb-primary: #ffb69e; --fb-on-primary: #5b1803;
+      --fb-primary-container: #792f17; --fb-on-primary-container: #ffdbd0;
+      --fb-secondary-container: #5c4037; --fb-on-secondary-container: #ffdbd0;
+      --fb-surface: #19110f; --fb-surface-low: #221917; --fb-surface-mid: #261d1b;
+      --fb-surface-high: #312825; --fb-surface-highest: #3c322f; --fb-outline-variant: #52433f;
+    }
+    [data-palette="sunset"][data-theme="light"] {
+      --fb-primary: #98462c; --fb-on-primary: #ffffff;
+      --fb-primary-container: #ffdbd0; --fb-on-primary-container: #390b00;
+      --fb-secondary-container: #ffdbd0; --fb-on-secondary-container: #2c150f;
+      --fb-surface: #fff8f6; --fb-surface-low: #fff1ec; --fb-surface-mid: #fbeae5;
+      --fb-surface-high: #f5e4df; --fb-surface-highest: #efded9; --fb-outline-variant: #d7c2bc;
+    }
+    [data-palette="violet"][data-theme="dark"] {
+      --fb-primary: #cfbcff; --fb-on-primary: #381e72;
+      --fb-primary-container: #4f378a; --fb-on-primary-container: #e9ddff;
+      --fb-secondary-container: #4a4458; --fb-on-secondary-container: #e8def8;
+      --fb-surface: #141218; --fb-surface-low: #1d1b20; --fb-surface-mid: #211f26;
+      --fb-surface-high: #2b2930; --fb-surface-highest: #36343b; --fb-outline-variant: #49454e;
+    }
+    [data-palette="violet"][data-theme="light"] {
+      --fb-primary: #6750a4; --fb-on-primary: #ffffff;
+      --fb-primary-container: #e9ddff; --fb-on-primary-container: #22005d;
+      --fb-secondary-container: #e8def8; --fb-on-secondary-container: #1e192b;
+      --fb-surface: #fef7ff; --fb-surface-low: #f7f2fa; --fb-surface-mid: #f3edf7;
+      --fb-surface-high: #ece6f0; --fb-surface-highest: #e6e0e9; --fb-outline-variant: #cac4cf;
+    }
+    [data-palette="amoled"][data-theme="dark"] {
+      --fb-surface: #000000;
+      --fb-surface-low: #0e1015;
+      --fb-surface-mid: #14171e;
+      --fb-surface-high: #1e222b;
+      --fb-surface-highest: #282d38;
+      --fb-outline-variant: #303542;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      background-color: var(--nobi-surface);
+      color: var(--nobi-on-surface);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      min-height: 100%;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* M3 Scaffold Shell */
+    .m3-topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding-top: var(--nobi-inset-top);
+      background: var(--nobi-surface);
+      z-index: 30;
+      transition: background-color 0.14s ease;
+    }
+    [data-forced-light="1"] .m3-topbar::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--nobi-inset-top);
+      background: rgba(15, 18, 26, 0.36);
+      pointer-events: none;
+    }
+    .m3-topbar.elevated { background: var(--nobi-surface-mid); }
+    .m3-topbar-inner {
+      max-width: 600px;
+      margin: 0 auto;
+      height: 60px;
+      padding: 0 12px 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand-col { min-width: 0; }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.2px;
+      color: var(--nobi-on-surface);
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--nobi-on-surface-variant);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .top-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+
+    /* M3 Linear Indeterminate Progress Bar (100% GPU Compositor Transform) */
+    .m3-linear-prog {
+      position: relative;
+      height: 3px;
+      width: 100%;
+      background: var(--nobi-surface-highest);
+      overflow: hidden;
+      contain: strict;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.1s ease;
+    }
+    .m3-linear-prog.active { opacity: 1; }
+    .m3-linear-bar {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: var(--nobi-primary);
+      border-radius: 9999px;
+      transform-origin: left center;
+      transform: translateX(-100%) scaleX(0.08);
+    }
+    .m3-linear-prog.active .m3-linear-bar {
+      will-change: transform;
+      animation: nobiLinear1 1.45s infinite;
+    }
+    .m3-linear-prog.active .m3-linear-bar-2 {
+      animation: nobiLinear2 1.45s infinite;
+    }
+
+    @keyframes nobiLinear1 {
+      0% { transform: translateX(-16%) scaleX(0.16); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+      35% { transform: translateX(12%) scaleX(0.56); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+      68%, 100% { transform: translateX(104%) scaleX(0.14); }
+    }
+    @keyframes nobiLinear2 {
+      0%, 38% { transform: translateX(-16%) scaleX(0.16); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+      72% { transform: translateX(20%) scaleX(0.48); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+      100% { transform: translateX(102%) scaleX(0.16); }
+    }
+    @keyframes nobiSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes nobiPulse {
+      0%, 100% { opacity: 0.44; }
+      50% { opacity: 0.92; }
+    }
+    @keyframes rplAnim {
+      to { transform: scale(2.6); opacity: 0; }
+    }
+
+    /* Ink Ripple */
+    .rpl-host { position: relative; overflow: hidden; user-select: none; }
+    .md-rpl {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      background: var(--nobi-ripple);
+      pointer-events: none;
+      animation: rplAnim 0.44s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    /* Main Content Container */
+    .app-main {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: calc(var(--nobi-inset-top) + 70px) 16px calc(84px + var(--nobi-inset-bottom));
+    }
+    .view-panel { display: none; }
+    .view-panel.active { display: flex; flex-direction: column; gap: 12px; }
+
+    /* Icon Button */
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      border: none;
+      background: transparent;
+      color: var(--nobi-on-surface-variant);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.08s ease-out, background-color 0.12s ease;
+    }
+    .icon-btn:active, .icon-btn.pressed { transform: scale(0.92); background: color-mix(in srgb, var(--nobi-on-surface) 10%, transparent); }
+    .icon-btn.active { background: var(--nobi-secondary-container); color: var(--nobi-on-secondary-container); }
+    .icon-btn.btn-loading { opacity: 0.78; pointer-events: none; }
+    .icon-btn.btn-loading svg { animation: nobiSpin 0.75s linear infinite; }
+
+    /* Hero Status Banner (Semantic status colors independent of theme accent) */
+    .vec-banner {
+      border-radius: 24px;
+      padding: 16px;
+      background: var(--ok-container);
+      color: var(--on-ok-container);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .vec-banner.ok-state { background: var(--ok-container); color: var(--on-ok-container); }
+    .vec-banner.warn-state { background: var(--warn-container); color: var(--on-warn-container); }
+    .vec-banner.err-state { background: var(--nobi-error-container); color: var(--nobi-on-error-container); }
+    .vec-banner-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .vec-banner-top { display: flex; align-items: center; gap: 14px; }
+    .vec-icon-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: color-mix(in srgb, currentColor 14%, transparent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .vec-status { font-size: 19px; font-weight: 700; letter-spacing: -0.25px; line-height: 1.2; }
+    .vec-desc { font-size: 12px; line-height: 1.38; opacity: 0.92; margin-top: 3px; word-break: break-word; }
+    .vec-model { font-size: 12.5px; font-weight: 600; opacity: 0.95; }
+
+    /* Verdict Segmented Strip */
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .tier-box {
+      padding: 7px 6px;
+      border-radius: 12px;
+      background: color-mix(in srgb, currentColor 13%, transparent);
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .tier-box.strong {
+      background: var(--on-ok-container);
+      color: var(--ok-container);
+    }
+    .vec-banner.warn-state .tier-box.strong { background: var(--on-warn-container); color: var(--warn-container); }
+    .vec-banner.err-state .tier-box.err { background: var(--nobi-on-error-container); color: var(--nobi-error-container); }
+
+    /* Inline Hero Verify + Flush CTA */
+    .hero-cta-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .vec-cta-primary {
+      min-height: 42px;
+      border-radius: 9999px;
+      border: none;
+      background: var(--nobi-surface);
+      color: var(--nobi-on-surface);
+      padding: 0 18px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.08s ease-out, opacity 0.08s ease;
+    }
+    .vec-cta-secondary {
+      min-height: 42px;
+      border-radius: 9999px;
+      border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+      background: color-mix(in srgb, currentColor 10%, transparent);
+      color: inherit;
+      padding: 0 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease-out, opacity 0.08s ease;
+    }
+    .vec-cta-primary:active, .vec-cta-primary.pressed,
+    .vec-cta-secondary:active, .vec-cta-secondary.pressed { transform: scale(0.97); }
+
+    /* M3 Tonal Cards */
+    .card {
+      background: var(--nobi-surface-low);
+      border-radius: 20px;
+      padding: 16px;
+    }
+    .card.err-border {
+      background: color-mix(in srgb, var(--nobi-error-container) 30%, var(--nobi-surface-low));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nobi-error) 45%, transparent);
+    }
+    .card.safe-banner {
+      background: color-mix(in srgb, var(--ok-container) 42%, var(--nobi-surface-mid));
+    }
+    .card.ok-state {
+      background: color-mix(in srgb, var(--ok-container) 56%, var(--nobi-surface-low));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 45%, transparent);
+    }
+    .card.warn-state {
+      background: color-mix(in srgb, var(--warn-container) 56%, var(--nobi-surface-low));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent);
+    }
+    .card.err-state {
+      background: color-mix(in srgb, var(--nobi-error-container) 46%, var(--nobi-surface-low));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nobi-error) 50%, transparent);
+    }
+    .card.ok-state .sub-box,
+    .card.warn-state .sub-box,
+    .card.err-state .sub-box {
+      background: color-mix(in srgb, var(--nobi-surface) 45%, transparent);
+    }
+    .card.ok-state #lblCertSubject { color: var(--ok); }
+    .card.warn-state #lblCertSubject { color: var(--warn); }
+    .card.err-state #lblCertSubject { color: var(--nobi-error); }
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .card-title { font-size: 15.5px; font-weight: 600; color: var(--nobi-on-surface); letter-spacing: -0.1px; }
+    .card-sub { font-size: 12px; color: var(--nobi-on-surface-variant); margin-top: 2px; }
+    .section-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      color: var(--nobi-on-surface-variant);
+      margin-bottom: 8px;
+    }
+
+    /* M3 Pills / Badges */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--nobi-surface-high);
+      color: var(--nobi-on-surface-variant);
+      white-space: nowrap;
+    }
+    .pill.ok { background: var(--ok-container); color: var(--on-ok-container); }
+    .pill.warn { background: var(--warn-container); color: var(--on-warn-container); }
+    .pill.err { background: var(--nobi-error-container); color: var(--nobi-on-error-container); }
+    .pill.muted { background: var(--nobi-surface-high); color: var(--nobi-on-surface-variant); }
+    .pill.primary { background: var(--nobi-secondary-container); color: var(--nobi-on-secondary-container); }
+    .vec-banner .pill { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
+
+    /* Pipeline Health Grid */
+    .health-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .health-item {
+      padding: 9px 11px;
+      border-radius: 14px;
+      background: var(--nobi-surface-highest);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .health-k { color: var(--nobi-on-surface-variant); font-weight: 500; }
+    .health-v { font-weight: 700; color: var(--ok); font-family: var(--font-mono); font-size: 11.5px; }
+    .health-v.warn { color: var(--warn); }
+    .health-v.err { color: var(--nobi-error); }
+
+    .doc-issues { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .doc-issue {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 14px;
+      background: var(--nobi-error-container);
+      color: var(--nobi-on-error-container);
+    }
+    .doc-issue.warn { background: var(--warn-container); color: var(--on-warn-container); }
+    .doc-issue-txt { font-size: 12px; font-weight: 600; line-height: 1.3; }
+    .doc-fix-btn { flex-shrink: 0; }
+
+    /* Quick Strip (M3 Assist Chips) */
+    .quick-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .quick-btn {
+      min-height: 36px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: var(--nobi-surface-high);
+      border: 1px solid color-mix(in srgb, var(--nobi-outline-variant) 55%, transparent);
+      color: var(--nobi-on-surface);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease-out, opacity 0.08s ease;
+    }
+    .quick-btn:active, .quick-btn.pressed { transform: scale(0.96); }
+
+    /* Clickable Overview Rows on Home */
+    .overview-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 11px 4px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid color-mix(in srgb, var(--nobi-outline-variant) 45%, transparent);
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .overview-row:last-child { border-bottom: none; padding-bottom: 2px; }
+    .overview-row:first-of-type { padding-top: 2px; }
+    .overview-row:active, .overview-row.pressed { opacity: 0.78; }
+    .overview-row.err-border { color: var(--nobi-error); }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      min-height: 40px;
+      padding: 9px 16px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.08s ease-out, opacity 0.08s ease;
+    }
+    .btn:active, .btn.pressed { transform: scale(0.97); }
+    .btn-primary { background: var(--nobi-primary); color: var(--nobi-on-primary); }
+    .btn-tonal { background: var(--nobi-secondary-container); color: var(--nobi-on-secondary-container); }
+    .btn-outlined { background: transparent; border-color: var(--nobi-outline); color: var(--nobi-primary); }
+    .btn-danger { background: var(--nobi-error-container); color: var(--nobi-on-error-container); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .btn.btn-loading,
+    .quick-btn.btn-loading,
+    .chip.btn-loading,
+    .vec-cta-primary.btn-loading,
+    .vec-cta-secondary.btn-loading { opacity: 0.76; pointer-events: none; }
+
+    .ring-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 9999px;
+      display: inline-block;
+      flex-shrink: 0;
+      animation: nobiSpin 0.75s linear infinite;
+    }
+
+    /* Boot & Scan Shimmer (non-blocking) */
+    .is-skeleton .health-v,
+    .is-skeleton #heroStatusText,
+    .is-skeleton #heroEngineDesc,
+    .is-skeleton #heroSpoofModel,
+    .is-skeleton .overview-sub {
+      animation: nobiPulse 1.3s ease-in-out infinite;
+    }
+    .skeleton-row {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 12px 14px;
+      border-bottom: 1px solid color-mix(in srgb, var(--nobi-outline-variant) 45%, transparent);
+    }
+    .skeleton-row:last-child { border-bottom: none; }
+    .skeleton-bar {
+      height: 11px;
+      border-radius: 9999px;
+      background: var(--nobi-surface-highest);
+      animation: nobiPulse 1.3s ease-in-out infinite;
+    }
+
+    /* M3 Connected Segmented Button (1h | 6h | 12h | 24h) */
+    .seg-group {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      border: 1px solid var(--nobi-outline);
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+    .seg-chip {
+      border: none;
+      border-right: 1px solid var(--nobi-outline);
+      background: transparent;
+      color: var(--nobi-on-surface);
+      padding: 8px 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background-color 0.1s ease, color 0.1s ease;
+    }
+    .seg-chip:last-child { border-right: none; }
+    .seg-chip.active {
+      background: var(--nobi-secondary-container);
+      color: var(--nobi-on-secondary-container);
+    }
+    .seg-chip.active::before { content: "✓ "; font-weight: 700; }
+
+    /* Switches (M3 52x32 track with checkmark thumb) */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--nobi-outline-variant) 45%, transparent);
+    }
+    .switch-row:last-child { border-bottom: none; padding-bottom: 2px; }
+    .switch-row:first-of-type { padding-top: 2px; }
+    .switch-label { font-size: 14px; font-weight: 500; color: var(--nobi-on-surface); }
+    .switch-desc { font-size: 12px; color: var(--nobi-on-surface-variant); margin-top: 1px; }
+    .m3-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 52px;
+      height: 32px;
+      border-radius: 9999px;
+      background: var(--nobi-surface-highest);
+      border: 2px solid var(--nobi-outline);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .m3-switch input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+    .m3-switch-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--nobi-outline);
+      transform: translateX(2px) scale(0.667);
+      display: grid;
+      place-items: center;
+      color: var(--nobi-primary);
+      will-change: transform;
+      transition: transform 0.08s cubic-bezier(0.2, 0, 0, 1);
+    }
+    .m3-switch-thumb svg { width: 13px; height: 13px; opacity: 0; }
+    .m3-switch.active { background: var(--nobi-primary); border-color: var(--nobi-primary); }
+    .m3-switch.active .m3-switch-thumb {
+      transform: translateX(22px) scale(1);
+      background: var(--nobi-on-primary);
+    }
+    .m3-switch.active .m3-switch-thumb svg { opacity: 1; }
+
+    /* Outlined Inputs & Floating Labels */
+    .field-stack { display: flex; flex-direction: column; gap: 11px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .fld-wrap { position: relative; margin-top: 3px; }
+    .field {
+      width: 100%;
+      padding: 12px 13px;
+      border-radius: 12px;
+      background: transparent;
+      border: 1px solid var(--nobi-outline);
+      color: var(--nobi-on-surface);
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.12s ease;
+    }
+    .field:focus {
+      border-color: var(--nobi-primary);
+      box-shadow: inset 0 0 0 1px var(--nobi-primary);
+    }
+    .field.mono { font-family: var(--font-mono); font-size: 12px; }
+    .field-lbl {
+      position: absolute;
+      left: 11px;
+      top: -8px;
+      padding: 0 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      background: var(--nobi-surface-low);
+      color: var(--nobi-on-surface-variant);
+      pointer-events: none;
+    }
+    .field:focus + .field-lbl { color: var(--nobi-primary); }
+    .field-sel {
+      background: var(--nobi-surface-high);
+      border-color: transparent;
+    }
+    .eye-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--nobi-on-surface-variant);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    /* Search Pill */
+    .m3-search {
+      height: 46px;
+      border-radius: 9999px;
+      background: var(--nobi-surface-high);
+      padding: 0 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--nobi-on-surface-variant);
+    }
+    .m3-search input {
+      border: none;
+      background: transparent;
+      color: var(--nobi-on-surface);
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      width: 100%;
+    }
+
+    /* Chips */
+    .chip-strip { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; }
+    .chip-strip::-webkit-scrollbar { display: none; }
+    .chip {
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid var(--nobi-outline);
+      color: var(--nobi-on-surface-variant);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-shrink: 0;
+      font-family: inherit;
+      transition: transform 0.08s ease-out, opacity 0.08s ease;
+    }
+    .chip:active, .chip.pressed { transform: scale(0.95); }
+    .chip.active {
+      background: var(--nobi-secondary-container);
+      border-color: transparent;
+      color: var(--nobi-on-secondary-container);
+    }
+
+    .sub-box {
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: var(--nobi-surface-mid);
+    }
+    .mono-line { font-family: var(--font-mono); font-size: 12px; color: var(--nobi-on-surface-variant); word-break: break-all; }
+
+    /* File Upload */
+    .file-pick-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      border: 1px dashed var(--nobi-outline);
+      color: var(--nobi-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+    }
+    .file-pick-label input { display: none; }
+
+    /* Target App Rows (virtualized layout) */
+    .app-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-bottom: 1px solid color-mix(in srgb, var(--nobi-outline-variant) 45%, transparent);
+      content-visibility: auto;
+      contain-intrinsic-size: 62px;
+    }
+    .app-row:last-child { border-bottom: none; }
+    .app-info { min-width: 0; }
+    .app-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .app-pkg { font-family: var(--font-mono); font-size: 11.5px; color: var(--nobi-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mode-btn {
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--nobi-outline);
+      background: transparent;
+      color: var(--nobi-on-surface-variant);
+      cursor: pointer;
+      flex-shrink: 0;
+      font-family: inherit;
+    }
+    .mode-btn.on { background: var(--nobi-secondary-container); border-color: transparent; color: var(--nobi-on-secondary-container); }
+    .mode-btn.locked { background: var(--nobi-primary); border-color: transparent; color: var(--nobi-on-primary); cursor: default; }
+
+    /* Spoof Flags */
+    .flag-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+    .flag-chip {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid var(--nobi-outline);
+      color: var(--nobi-on-surface-variant);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .flag-chip.on {
+      background: var(--nobi-secondary-container);
+      border-color: transparent;
+      color: var(--nobi-on-secondary-container);
+    }
+
+    /* M3 Bottom Navigation Bar */
+    .m3-navbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding-bottom: var(--nobi-inset-bottom);
+      background: var(--nobi-surface-mid);
+      border-top: 1px solid color-mix(in srgb, var(--nobi-outline-variant) 35%, transparent);
+      z-index: 35;
+    }
+    .m3-navbar-inner {
+      max-width: 600px;
+      margin: 0 auto;
+      height: 70px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      padding: 0 4px;
+    }
+    .m3-nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--nobi-on-surface-variant);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 6px 0;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .m3-nav-pill {
+      width: 56px;
+      height: 30px;
+      border-radius: 9999px;
+      display: grid;
+      place-items: center;
+      transition: transform 0.06s ease-out;
+    }
+    .m3-nav-btn:active .m3-nav-pill, .m3-nav-btn.pressed .m3-nav-pill {
+      transform: scale(0.95);
+    }
+    .m3-nav-btn.active .m3-nav-pill {
+      background: var(--nobi-secondary-container);
+      color: var(--nobi-on-secondary-container);
+    }
+    .m3-nav-lbl { font-size: 11.5px; font-weight: 600; }
+    .m3-nav-btn.active .m3-nav-lbl { color: var(--nobi-on-surface); font-weight: 700; }
+
+    /* M3 Modal Console Bottom Sheet */
+    .console-scrim {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.48);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 44;
+      transition: opacity 0.1s ease;
+    }
+    .console-scrim.open { opacity: 1; pointer-events: auto; }
+    .console-drawer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-width: 600px;
+      margin: 0 auto;
+      z-index: 50;
+      background: var(--nobi-surface-low);
+      border-radius: 24px 24px 0 0;
+      padding: 10px 16px calc(16px + var(--nobi-inset-bottom));
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.45);
+      transform: translateY(105%);
+      transition: transform 0.12s cubic-bezier(0.2, 0, 0, 1);
+    }
+    .console-drawer.open { transform: translateY(0); }
+    .sheet-handle {
+      width: 32px;
+      height: 4px;
+      border-radius: 9999px;
+      background: var(--nobi-outline);
+      opacity: 0.45;
+      margin: 0 auto 12px;
+    }
+    .console-out {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      max-height: 220px;
+      min-height: 140px;
+      overflow-y: auto;
+      background: color-mix(in srgb, var(--nobi-surface) 80%, #000000 20%);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: var(--nobi-on-surface-variant);
+      line-height: 1.45;
+    }
+    .log-line { margin-bottom: 3px; word-break: break-word; }
+    .log-time { opacity: 0.72; margin-right: 6px; }
+    .log-ok { color: var(--ok); }
+    .log-warn { color: var(--warn); }
+    .log-err { color: var(--nobi-error); }
+
+    /* M3 Bottom-Anchored Snackbar */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(82px + var(--nobi-inset-bottom));
+      transform: translateX(-50%) translateY(14px);
+      width: max-content;
+      max-width: calc(100vw - 28px);
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: var(--nobi-inverse-surface);
+      color: var(--nobi-inverse-on-surface);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      will-change: opacity, transform;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    details summary {
+      cursor: pointer;
+      list-style: none;
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--nobi-on-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details .chev { color: var(--nobi-on-surface-variant); transition: transform 0.15s ease; flex-shrink: 0; }
+    details[open] .chev { transform: rotate(180deg); }
+  </style>
+</head>
+<body>
+  <div id="m3Toast" class="toast">
+    <span id="toastSpinner" class="ring-spinner" style="display:none;color:var(--nobi-primary);"></span>
+    <span id="toastIcon" style="flex-shrink:0;">✓</span>
+    <span id="toastMsg">Ready</span>
+  </div>
+
+  <!-- M3 Top App Bar (Fixed with Edge-to-Edge Inset) -->
+  <header class="m3-topbar" id="m3TopBar">
+    <div class="m3-topbar-inner">
+      <div class="brand-col">
+        <div class="brand-title">
+          <span>Nobi Integrity</span>
+          <span class="pill primary" id="appVersion">v1.0.0</span>
+        </div>
+        <div class="brand-sub" id="deviceSubtitle">Loading system telemetry...</div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="icon-btn rpl-host" id="btnTerminalToggle" title="Console Logs" aria-label="Console Logs">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        </button>
+        <button type="button" class="icon-btn rpl-host" id="btnRefreshStatus" title="Refresh Status" aria-label="Refresh Status">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+        </button>
+        <button type="button" class="icon-btn rpl-host" id="btnThemeToggle" title="Toggle Light/Dark" aria-label="Toggle Light/Dark">
+          <svg id="themeIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="m3-linear-prog" id="linProgress"><div class="m3-linear-bar"></div><div class="m3-linear-bar m3-linear-bar-2"></div></div>
+  </header>
+
+  <div class="app-main">
+    <!-- ============================================================ -->
+    <!-- TAB 1: HOME (VECTOR-STYLE BANNER + INLINE HERO ACTIONS)      -->
+    <!-- ============================================================ -->
+    <main id="viewHome" class="view-panel active">
+      <section class="vec-banner" id="heroCard">
+        <div class="vec-banner-head">
+          <span class="pill" id="heroVerdictBadge">CHECKING VERDICT...</span>
+          <span class="pill" id="heroEngineBadge">TEESimulator-RS</span>
+        </div>
+        <div class="vec-banner-top">
+          <div class="vec-icon-box" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1.5 14.5l-3.5-3.5 1.41-1.41L10.5 12.67l5.59-5.59L17.5 8.5l-7 7z"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <h2 class="vec-status" id="heroStatusText">Hardware Attestation</h2>
+            <p class="vec-desc" id="heroEngineDesc">Reading keybox &amp; fingerprint state...</p>
+          </div>
+        </div>
+        <p class="vec-model" id="heroSpoofModel">—</p>
+
+        <div class="tier-grid">
+          <div class="tier-box" id="tierBoxBasic">BASIC</div>
+          <div class="tier-box" id="tierBoxDevice">DEVICE</div>
+          <div class="tier-box strong" id="tierBoxStrong">STRONG</div>
+        </div>
+
+        <div class="hero-cta-row">
+          <button type="button" class="vec-cta-primary rpl-host" id="btnHeroVerify">Verify Play Integrity</button>
+          <button type="button" class="vec-cta-secondary rpl-host" id="actDeepCleanGms">Flush GMS</button>
+        </div>
+      </section>
+
+      <!-- Quick 3-Action Strip -->
+      <div class="quick-strip">
+        <button type="button" class="quick-btn rpl-host" id="actSyncKeybox">Sync Keybox</button>
+        <button type="button" class="quick-btn rpl-host" id="actQuickCrl">Check CRL</button>
+        <button type="button" class="quick-btn rpl-host" id="actCollectLogs">Export Logs</button>
+      </div>
+
+      <!-- Live Pipeline Health (Doctor) -->
+      <section class="card" id="cardPipelineHealth">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Pipeline Health</h3>
+            <p class="card-sub">keystore2 · daemon · patch · CRL</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="pill muted" id="badgeDoctorSummary">Checking...</span>
+            <button type="button" class="chip rpl-host" id="btnRunDoctor">Scan</button>
+          </div>
+        </div>
+        <div class="health-grid">
+          <div class="health-item"><span class="health-k">SELinux</span><span class="health-v" id="docSelinux">—</span></div>
+          <div class="health-item"><span class="health-k">Boot AVB0</span><span class="health-v" id="docBoot">—</span></div>
+          <div class="health-item"><span class="health-k">keystore2</span><span class="health-v" id="docKeystore">—</span></div>
+          <div class="health-item"><span class="health-k">TEE / Watch</span><span class="health-v" id="docTee">—</span></div>
+          <div class="health-item"><span class="health-k">Patch Sync</span><span class="health-v" id="docPatch">—</span></div>
+          <div class="health-item"><span class="health-k">Keybox CRL</span><span class="health-v" id="docCrl">—</span></div>
+        </div>
+        <div id="docIssuesBox" class="doc-issues" style="display:none;"></div>
+      </section>
+
+      <!-- Overview Jump Rows -->
+      <section class="card">
+        <div class="section-label">Module Summary</div>
+        <button type="button" class="overview-row rpl-host" id="launchKeybox" data-open-sheet="sheetKeybox">
+          <div style="min-width:0;">
+            <div class="switch-label">Keybox · Provisioning &amp; CRL →</div>
+            <div class="switch-desc overview-sub" id="heroKeyboxName">Cloud Shield · Every 24h</div>
+          </div>
+          <span class="pill" id="badgeCertExpires">—</span>
+        </button>
+        <button type="button" class="overview-row rpl-host" id="launchProfiles" data-open-sheet="sheetProfiles">
+          <div style="min-width:0;">
+            <div class="switch-label">Identity · Profiles &amp; <span id="bentoModelVal">Pixel 6a</span> →</div>
+            <div class="switch-desc overview-sub" id="bentoProfileSrc">Pixel 6a (bluejay)</div>
+          </div>
+          <span class="pill" id="bentoPatchPill">—</span>
+        </button>
+        <button type="button" class="overview-row rpl-host" id="launchTargets" data-open-sheet="sheetTargets">
+          <div style="min-width:0;">
+            <div class="switch-label">Targets · App Routing →</div>
+            <div class="switch-desc overview-sub" id="tileTagApps">— Active</div>
+          </div>
+          <span class="pill ok">Safe Mode</span>
+        </button>
+        <button type="button" class="overview-row rpl-host" id="launchEngine" data-open-sheet="sheetEngine">
+          <div style="min-width:0;">
+            <div class="switch-label">System · Engine, Theme &amp; Backup →</div>
+            <div class="switch-desc overview-sub" id="bentoSyncMeta">Sync 24h · Backup</div>
+          </div>
+          <span class="pill muted">Config</span>
+        </button>
+      </section>
+    </main>
+
+    <!-- ============================================================ -->
+    <!-- TAB 2: KEYBOX & GOOGLE CRL                                   -->
+    <!-- ============================================================ -->
+    <section id="sheetKeybox" class="view-panel">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Cloud Keybox &amp; Cadence</h3>
+            <p class="card-sub">Built-in automated keybox provisioning</p>
+          </div>
+          <span class="pill ok" id="badgeShieldStatus">CLOUD SHIELD</span>
+        </div>
+
+        <div class="sub-box" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+          <div style="min-width:0;">
+            <div class="switch-label" style="font-size:13px;">Auto-Sync Cadence · Every 24h</div>
+            <div class="switch-desc" id="kbCadenceDesc">Next background check on 24h schedule (with retry backoff)</div>
+          </div>
+          <span class="pill primary" id="kbCadencePill">24h Fixed</span>
+        </div>
+
+        <button type="button" class="btn btn-primary rpl-host" id="btnTriggerKeyboxSync" style="margin-bottom:10px;">Sync Cloud Keybox Now</button>
+
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">Auto Keybox Sync</div>
+            <div class="switch-desc">Background 24h refresh when unlocked</div>
+          </div>
+          <label class="m3-switch rpl-host"><input type="checkbox" id="swAutoKb"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">Custom Local Keybox Mode</div>
+            <div class="switch-desc">Lock keybox.xml against 24h cloud overwrites</div>
+          </div>
+          <label class="m3-switch rpl-host"><input type="checkbox" id="swCustomKb"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Manual Keybox Setup</h3>
+            <p class="card-sub">Import your own keybox.xml (auto-locks against 24h sync)</p>
+          </div>
+          <span class="pill primary">.xml File</span>
+        </div>
+
+        <div class="field-stack">
+          <label class="file-pick-label rpl-host">
+            Browse keybox.xml from device
+            <input type="file" id="kbFilePicker" accept=".xml,text/xml,application/xml">
+          </label>
+          <div class="fld-wrap">
+            <textarea class="field mono" id="kbPasteInput" rows="5" placeholder="&lt;AndroidAttestation&gt;...&lt;/AndroidAttestation&gt;" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+            <span class="field-lbl">Or Paste XML Payload</span>
+          </div>
+          <button type="button" class="btn btn-tonal rpl-host" id="btnImportKeyboxXml">Install .xml Keybox &amp; Recycle GMS</button>
+        </div>
+      </div>
+
+      <div class="card" id="cardKeyboxCertHealth">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title" id="lblCertHealthTitle">X.509 Certificate Chain</h3>
+            <p class="card-sub" id="lblKeyboxMeta">Inspecting active keybox.xml...</p>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+            <span class="pill" id="tagCertEcdsa" style="display:none;">ECDSA</span>
+            <span class="pill" id="tagCertRsa" style="display:none;">RSA</span>
+            <span class="pill muted" id="badgeCrlStatus">CRL —</span>
+            <span class="pill muted" id="tagCertCount">—</span>
+          </div>
+        </div>
+
+        <div class="field-stack" style="gap:8px;">
+          <div class="sub-box">
+            <div style="font-size:12.5px;font-weight:600;">Leaf Attestation</div>
+            <div class="mono-line" id="lblCertSubject" style="margin-top:2px;">—</div>
+            <div class="mono-line" id="lblCertNotAfter" style="margin-top:2px;">—</div>
+          </div>
+          <div class="sub-box">
+            <div style="font-size:12.5px;font-weight:600;">Intermediate &amp; Root CA</div>
+            <div class="mono-line" id="lblCertRoot" style="margin-top:2px;">—</div>
+            <div class="mono-line" id="lblCertSerial" style="margin-top:2px;">—</div>
+          </div>
+        </div>
+        <div id="lblCertWarning" class="card-sub" style="display:none;color:var(--nobi-error);margin-top:8px;font-weight:600;"></div>
+        <div class="btn-row" style="margin-top:12px;">
+          <button type="button" class="btn btn-tonal rpl-host" id="btnCheckCrl">Check Google CRL</button>
+          <button type="button" class="btn btn-outlined rpl-host" id="btnRotateBackup">Rotate Backup</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 3: PROFILES & PER-PARTITION PATCH                        -->
+    <!-- ============================================================ -->
+    <section id="sheetProfiles" class="view-panel">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Online Canary Fetch</h3>
+            <p class="card-sub">Pixel 6a (SDK 32) is STRONG-eligible</p>
+          </div>
+          <span class="pill primary" id="tagOnlineStatus">—</span>
+        </div>
+
+        <div class="field-stack">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select class="field field-sel" id="selOnlineProfile" style="flex:1;">
+              <option value="bluejay">Google Pixel 6a (bluejay) [STRONG]</option>
+              <option value="oriole">Google Pixel 6 (oriole)</option>
+              <option value="raven">Google Pixel 6 Pro (raven)</option>
+              <option value="panther">Google Pixel 7 (panther)</option>
+              <option value="akita">Google Pixel 8a (akita)</option>
+              <option value="caiman">Google Pixel 9 Pro (caiman)</option>
+              <option value="frankel">Google Pixel 10 (frankel)</option>
+              <option value="cubs">Google Pixel 11 (cubs)</option>
+            </select>
+            <button type="button" class="btn btn-primary rpl-host" id="btnApplySelectedProfile" style="width:auto;">Apply</button>
+          </div>
+          <button type="button" class="btn btn-tonal rpl-host" id="btnFetchOnlineProfiles">Scan Online Canary List</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Bundled Pixel Presets</h3>
+            <p class="card-sub">Offline Google Pixel 6 – 11 catalog staged in module</p>
+          </div>
+          <span class="pill muted" id="badgePresetCount">—</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select class="field field-sel" id="selLocalPreset" style="flex:1;">
+            <option value="">Loading local presets...</option>
+          </select>
+          <button type="button" class="btn btn-tonal rpl-host" id="btnApplyLocalPreset" style="width:auto;">Use</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Profile Parameters</h3>
+            <p class="card-sub">Edit, paste, or browse .prop / .json</p>
+          </div>
+          <button type="button" class="chip rpl-host" id="btnToggleRaw">Raw Mode</button>
+        </div>
+
+        <label class="file-pick-label rpl-host" style="margin-bottom:12px;">
+          Import pif.prop / pif.json file
+          <input type="file" id="pifFilePicker" accept=".prop,.json,.txt,application/json,text/plain">
+        </label>
+
+        <div id="pifFormFields" class="field-stack">
+          <div class="field-row">
+            <div class="fld-wrap"><input type="text" class="field" id="pifMfgInput" placeholder="Google"><span class="field-lbl">MANUFACTURER</span></div>
+            <div class="fld-wrap"><input type="text" class="field" id="pifModelInput" placeholder="Pixel 6a"><span class="field-lbl">MODEL</span></div>
+          </div>
+          <div class="field-row">
+            <div class="fld-wrap"><input type="text" class="field" id="pifProductInput" placeholder="bluejay_beta"><span class="field-lbl">PRODUCT</span></div>
+            <div class="fld-wrap"><input type="text" class="field" id="pifDeviceInput" placeholder="bluejay"><span class="field-lbl">DEVICE</span></div>
+          </div>
+          <div class="fld-wrap"><input type="text" class="field mono" id="pifFpInput" placeholder="google/bluejay_beta/..."><span class="field-lbl">FINGERPRINT</span></div>
+          <div class="field-row">
+            <div class="fld-wrap"><input type="text" class="field mono" id="pifPatchInput" placeholder="2026-11-05"><span class="field-lbl">SECURITY_PATCH</span></div>
+            <div class="fld-wrap"><input type="text" class="field mono" id="pifSdkInput" placeholder="32"><span class="field-lbl">INITIAL_SDK_INT</span></div>
+          </div>
+        </div>
+
+        <div id="pifRawContainer" style="display:none;margin-bottom:8px;">
+          <div class="fld-wrap">
+            <textarea class="field mono" id="pifRawInput" rows="7" placeholder="KEY=VALUE lines or JSON"></textarea>
+            <span class="field-lbl">Raw Profile Payload</span>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:12px;">
+          <button type="button" class="btn btn-primary rpl-host" id="btnApplyCustomPif">Apply &amp; Flush GMS</button>
+          <button type="button" class="btn btn-outlined rpl-host" id="btnResetDefaultPif">Pixel 6a Baseline</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <details>
+          <summary class="rpl-host">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <span>Per-Partition Patch Overrides</span>
+              <span class="pill muted">Optional</span>
+            </span>
+            <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <p class="card-sub" style="margin-top:6px;">Leave blank to auto-follow active PIF SECURITY_PATCH (YYYY-MM-DD or YYYYMM).</p>
+          <div class="field-stack" style="margin-top:12px;">
+            <div class="fld-wrap"><input type="text" class="field mono" id="patchSystemInput" placeholder="Auto"><span class="field-lbl">System Patch</span></div>
+            <div class="fld-wrap"><input type="text" class="field mono" id="patchVendorInput" placeholder="Auto"><span class="field-lbl">Vendor Patch</span></div>
+            <div class="fld-wrap"><input type="text" class="field mono" id="patchBootInput" placeholder="Auto"><span class="field-lbl">Boot Patch</span></div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary rpl-host" id="btnSavePartitionPatches">Save &amp; Sync Patch</button>
+              <button type="button" class="btn btn-tonal rpl-host" id="btnClearPartitionPatches">Auto (Clear)</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 4: TARGETS & PER-APP KEYBOX ROUTING                      -->
+    <!-- ============================================================ -->
+    <section id="sheetTargets" class="view-panel">
+      <div class="card safe-banner">
+        <div class="card-head" style="margin-bottom:6px;">
+          <div>
+            <h3 class="card-title">Safe Target Architecture</h3>
+            <p class="card-sub">Core GMS enforces Strong verdicts; banking &amp; UPI apps stay untouched.</p>
+          </div>
+          <span class="pill ok" id="targetCountBadge">— Active</span>
+        </div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="btn btn-tonal rpl-host" id="btnResetSafeTargets">Reset Safe Targets</button>
+          <button type="button" class="btn btn-outlined rpl-host" id="btnRebuildTargets">Rebuild List</button>
+        </div>
+      </div>
+
+      <div class="m3-search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="appSearchInput" placeholder="Search apps or package names..." autocomplete="off">
+      </div>
+
+      <div class="chip-strip">
+        <button type="button" class="chip filter-chip active rpl-host" data-filter="all">All (3rd Party)</button>
+        <button type="button" class="chip filter-chip rpl-host" data-filter="active">Active</button>
+        <button type="button" class="chip filter-chip rpl-host" data-filter="fintech">Banking &amp; UPI</button>
+        <button type="button" class="chip filter-chip rpl-host" data-filter="detectors">Detectors</button>
+        <button type="button" class="chip filter-chip rpl-host" data-filter="system">System Apps</button>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div id="appListContainer">
+          <div style="padding:20px;text-align:center;color:var(--nobi-on-surface-variant);font-size:13px;">Loading package catalog...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-label">Add Custom Package</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <div class="fld-wrap" style="flex:1;margin-top:0;">
+            <input type="text" class="field mono" id="customPkgInput" placeholder="com.example.app" autocomplete="off">
+            <span class="field-lbl">Package Name</span>
+          </div>
+          <button type="button" class="btn btn-primary rpl-host" id="btnAddCustomPkg" style="width:auto;">+ Add</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <details>
+          <summary class="rpl-host">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <span>Per-App Keybox Routing</span>
+              <span class="pill muted">Multi-KB</span>
+            </span>
+            <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <p class="card-sub" style="margin-top:6px;">Import an extra keybox XML (e.g. alt.xml) and assign it per app above.</p>
+          <div class="field-stack" style="margin-top:12px;">
+            <label class="file-pick-label rpl-host">
+              Browse secondary .xml file
+              <input type="file" id="perAppKbFilePicker" accept=".xml,text/xml,application/xml">
+            </label>
+            <div class="fld-wrap"><input type="text" class="field mono" id="perAppKbNameInput" placeholder="alt_kb.xml"><span class="field-lbl">Filename</span></div>
+            <div class="fld-wrap"><textarea class="field mono" id="perAppKbXmlInput" rows="4" placeholder="Paste secondary &lt;AndroidAttestation&gt;... XML"></textarea><span class="field-lbl">Secondary Keybox XML</span></div>
+            <button type="button" class="btn btn-tonal rpl-host" id="btnImportPerAppKb">Add Secondary Keybox XML</button>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 5: SYSTEM, MATERIAL YOU THEME & BACKUP                   -->
+    <!-- ============================================================ -->
+    <section id="sheetEngine" class="view-panel">
+      <!-- Material You Theme & Palette Card -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Appearance</h3>
+            <p class="card-sub" id="lblThemeSource">System Dynamic Colors</p>
+          </div>
+          <span class="pill primary" id="badgeThemeMode">Auto</span>
+        </div>
+        <div class="section-label">Theme Mode</div>
+        <div class="seg-group" style="margin-bottom:12px;">
+          <button type="button" class="seg-chip theme-mode-chip active rpl-host" data-theme-mode="auto">Auto</button>
+          <button type="button" class="seg-chip theme-mode-chip rpl-host" data-theme-mode="dark">Dark</button>
+          <button type="button" class="seg-chip theme-mode-chip rpl-host" data-theme-mode="light">Light</button>
+        </div>
+        <div class="section-label">Accent Palette</div>
+        <div class="chip-strip" style="flex-wrap:wrap;overflow:visible;">
+          <button type="button" class="chip palette-chip active rpl-host" data-palette="auto">System Auto</button>
+          <button type="button" class="chip palette-chip rpl-host" data-palette="pixel">Pixel Blue</button>
+          <button type="button" class="chip palette-chip rpl-host" data-palette="forest">Forest Green</button>
+          <button type="button" class="chip palette-chip rpl-host" data-palette="sunset">Sunset Coral</button>
+          <button type="button" class="chip palette-chip rpl-host" data-palette="violet">Deep Violet</button>
+          <button type="button" class="chip palette-chip rpl-host" data-palette="amoled">AMOLED Pitch</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Engine &amp; Anti-Detection</h3>
+            <p class="card-sub">Persistent toggles in nobi/config</p>
+          </div>
+          <span class="pill muted">Config</span>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">Auto Fingerprint Sync</div>
+            <div class="switch-desc">Background Canary refresh on schedule</div>
+          </div>
+          <label class="m3-switch rpl-host"><input type="checkbox" id="swAutoFp"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">Block ROM PI Spoofing</div>
+            <div class="switch-desc">Suppress custom ROM conflicting hooks</div>
+          </div>
+          <label class="m3-switch rpl-host"><input type="checkbox" id="swRomBlock"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">Hide LineageOS Health Props</div>
+            <div class="switch-desc">Opt-in aggressive Lineage marker scrub</div>
+          </div>
+          <label class="m3-switch rpl-host"><input type="checkbox" id="swHideRomMarkers"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">Prop-Sync Security Patch</div>
+            <div class="switch-desc">Mirror security_patch onto build props</div>
+          </div>
+          <label class="m3-switch rpl-host"><input type="checkbox" id="swSpoofPatchProps"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">Quiet Logcat &amp; Traces</div>
+            <div class="switch-desc">Suppress debug tags &amp; sanitize ANR dumps</div>
+          </div>
+          <label class="m3-switch rpl-host"><input type="checkbox" id="swLogcatCleanup"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">Auto-Sync Magisk DenyList</div>
+            <div class="switch-desc" id="descDenylistGms">Add GMS entries when enforcement is OFF</div>
+          </div>
+          <label class="m3-switch rpl-host"><input type="checkbox" id="swDenylistGms"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">Manager Card Status</div>
+            <div class="switch-desc">Show live expiry/CRL badge in module.prop</div>
+          </div>
+          <label class="m3-switch rpl-host"><input type="checkbox" id="swStatusInd"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">PIF Spoof Overrides (spoof.conf)</h3>
+            <p class="card-sub">Tap flag chip to toggle, then re-apply to GMS</p>
+          </div>
+          <span class="pill muted">Fork</span>
+        </div>
+
+        <div class="flag-grid" id="spoofFlagsGrid">
+          <button type="button" class="flag-chip on rpl-host" data-flag="spoofBuild">spoofBuild=1</button>
+          <button type="button" class="flag-chip on rpl-host" data-flag="spoofProps">spoofProps=1</button>
+          <button type="button" class="flag-chip on rpl-host" data-flag="spoofVendingFinger">spoofVendingFinger=1</button>
+          <button type="button" class="flag-chip rpl-host" data-flag="spoofProvider">spoofProvider=0</button>
+          <button type="button" class="flag-chip rpl-host" data-flag="spoofSignature">spoofSignature=0</button>
+          <button type="button" class="flag-chip rpl-host" data-flag="spoofVendingSdk">spoofVendingSdk=0</button>
+        </div>
+
+        <button type="button" class="btn btn-primary rpl-host" id="btnReapplySpoof">Apply Flags &amp; Recycle GMS</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Backup &amp; Maintenance</h3>
+            <p class="card-sub">Export/restore config, spoof.conf &amp; targets</p>
+          </div>
+          <span class="pill muted">tar.gz</span>
+        </div>
+        <div class="field-stack" style="margin-bottom:10px;">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select class="field field-sel" id="selBackupArchive" style="flex:1;">
+              <option value="">No backups scanned yet</option>
+            </select>
+            <button type="button" class="btn btn-tonal rpl-host" id="btnRestoreConfig" style="width:auto;">Restore</button>
+          </div>
+          <button type="button" class="btn btn-primary rpl-host" id="btnBackupConfig">Create Config Backup</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-outlined rpl-host" id="btnEngineLogs">Export Logs</button>
+          <button type="button" class="btn btn-danger rpl-host" id="btnResetDefaults">Reset Defaults</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head" style="margin-bottom:6px;">
+          <div>
+            <h3 class="card-title">Nobi Integrity Fix · v1.0.0</h3>
+            <p class="card-sub">Maintained by NavajyotiBayan · GPL-3.0</p>
+          </div>
+          <span class="pill ok">Open Source</span>
+        </div>
+        <div class="card-sub" style="line-height:1.45;">
+          Upstream: TrickyStore (5ec1cff) · TEESimulator (JingMatrix) · PlayIntegrityFork (osm0sis / chiteroman) · KernelSU / APatch / Magisk
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- M3 Modal Bottom Sheet: Console Drawer -->
+  <div id="consoleScrim" class="console-scrim"></div>
+  <div id="terminalDrawer" class="console-drawer">
+    <div class="sheet-handle"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
+      <div class="chip-strip">
+        <button class="chip log-src active rpl-host" data-logsrc="live" type="button">Live</button>
+        <button class="chip log-src rpl-host" data-logsrc="boot" type="button">Boot</button>
+        <button class="chip log-src rpl-host" data-logsrc="autopif" type="button">Fetch</button>
+        <button class="chip log-src rpl-host" data-logsrc="cleanup" type="button">Scrub</button>
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
+        <button type="button" id="btnClearConsole" class="chip rpl-host" style="height:30px;padding:0 10px;">Clear</button>
+        <button type="button" id="btnCloseConsole" class="icon-btn rpl-host" style="width:32px;height:32px;" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div id="terminalOutput" class="console-out">
+      <div class="log-line"><span class="log-time">[init]</span><span>Console ready.</span></div>
+    </div>
+  </div>
+
+  <!-- Vector-Style M3 5-Tab Navigation Bar -->
+  <nav class="m3-navbar" id="m3NavBar" aria-label="Primary Navigation">
+    <div class="m3-navbar-inner">
+      <button type="button" class="m3-nav-btn active" data-nav="viewHome">
+        <div class="m3-nav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        </div>
+        <span class="m3-nav-lbl">Home</span>
+      </button>
+      <button type="button" class="m3-nav-btn" data-nav="sheetKeybox">
+        <div class="m3-nav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        </div>
+        <span class="m3-nav-lbl">Keybox</span>
+      </button>
+      <button type="button" class="m3-nav-btn" data-nav="sheetProfiles">
+        <div class="m3-nav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        </div>
+        <span class="m3-nav-lbl">Profiles</span>
+      </button>
+      <button type="button" class="m3-nav-btn" data-nav="sheetTargets">
+        <div class="m3-nav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+        </div>
+        <span class="m3-nav-lbl">Targets</span>
+      </button>
+      <button type="button" class="m3-nav-btn" data-nav="sheetEngine">
+        <div class="m3-nav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </div>
+        <span class="m3-nav-lbl">System</span>
+      </button>
+    </div>
+  </nav>
+
+  <script src="main.js"></script>
+</body>
+</html>

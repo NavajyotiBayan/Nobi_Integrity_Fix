@@ -1,0 +1,6 @@
+com.android.vending!
+com.google.android.gms!
+com.google.android.gsf!
+gr.nikolasspyr.integritycheck!
+io.github.vvb2060.keyattestation!
+com.eltavine.duckdetector

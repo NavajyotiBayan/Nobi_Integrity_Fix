@@ -1,0 +1,11 @@
+# Force Unix LF endings for all text files (critical for Android shell scripts & webroot)
+* text eol=lf
+
+# Explicit binary files
+*.zip binary
+*.dex binary
+*.so binary
+*.png binary
+*.tar.gz binary
+daemon binary
+update-binary binary

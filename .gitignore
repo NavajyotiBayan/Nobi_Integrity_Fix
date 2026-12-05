@@ -1,0 +1,24 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+
+# IDE configs
+.idea/
+.vscode/
+*.swp
+*~
+
+# Temporary build artifacts & logs
+*.log
+*.tmp
+*.bak
+
+# Module output zip
+out/

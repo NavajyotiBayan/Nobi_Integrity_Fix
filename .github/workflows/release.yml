@@ -1,0 +1,65 @@
+name: Build & Release Nobi_Integrity_Fix
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check POSIX shell syntax
+        run: |
+          for f in module/*.sh module/daemon; do
+            sh -n "$f"
+          done
+
+      - name: Build flashable module archive
+        run: python3 build.py
+
+      - name: Verify archive integrity & permissions
+        run: python3 verify.py
+
+      - name: Extract release notes from changelog
+        id: notes
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          prop = Path("module/module.prop").read_text(encoding="utf-8")
+          m = re.search(r"^version=(.+)$", prop, re.M)
+          ver = m.group(1).strip() if m else "v1.1.0"
+          cl = Path("changelog.md").read_text(encoding="utf-8")
+          sec = re.search(rf"^## {re.escape(ver)}.*?(?=^## |\Z)", cl, re.M | re.S)
+          body = sec.group(0).strip() if sec else f"Release {ver}"
+          Path("release_notes.md").write_text(body + "\n", encoding="utf-8")
+          with open("release_env.txt", "w", encoding="utf-8") as f:
+              f.write(ver)
+          PY
+          echo "version=$(cat release_env.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || steps.notes.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Nobi_Integrity_Fix ${{ steps.notes.outputs.version }}
+          body_path: release_notes.md
+          files: out/Nobi_Integrity_Fix-*.zip
+          draft: false
+          prerelease: false

@@ -1,0 +1,200 @@
+<div align="center">
+
+# Nobi_Integrity_Fix
+
+**Hardware-grade Play Integrity suite pairing `TEESimulator-RS`, `PlayIntegrityFork`, Google CRL checks, and an offline-first WebUI.**
+
+[![Version](https://img.shields.io/badge/Version-v1.0.0-146c2e?style=for-the-badge)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix_OSS/releases)
+[![Android](https://img.shields.io/badge/Android-10%20%E2%80%93%2017%20(API%2029%2B)-0b57d0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix_OSS)
+[![Root](https://img.shields.io/badge/Root-KernelSU%20%7C%20APatch%20%7C%20Magisk-394457?style=for-the-badge)](#root-managers--zygisk-support)
+[![License](https://img.shields.io/badge/License-GPL--3.0-282a2f?style=for-the-badge)](LICENSE)
+
+`BASIC` · `DEVICE` · `STRONG` · `Safe Banking Mode` · `24h Cloud Shield & Manual .xml`
+
+</div>
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [How the Pipeline Works](#how-the-pipeline-works)
+- [Requirements & What You Need](#requirements--what-you-need)
+- [Root Managers & Zygisk Support](#root-managers--zygisk-support)
+- [Installation Guide](#installation-guide)
+- [Keybox Setup, CRL & Status Thresholds](#keybox-setup-crl--status-thresholds)
+- [WebUI Features (5-Tab Control Center)](#webui-features-5-tab-control-center)
+- [Module Action (`action.sh`) & Self-Healing](#module-action-actionsh--self-healing)
+- [Build & Verify From Source](#build--verify-from-source)
+- [Troubleshooting](#troubleshooting)
+- [Credits & License](#credits--license)
+
+---
+
+## Overview
+
+`Nobi_Integrity_Fix` (`id=tricky_store`) unifies hardware keystore attestation and Zygisk property spoofing into a single zero-conflict module:
+
+- **Hardware Keystore Interception (`TEESimulator-RS`)**: Injects into `keystore2` to supply hardware-backed certificate chains (`keybox.xml`), patched bootloader/verified-boot state (`green` / `locked` / `vbmeta`), and synchronized security patch levels.
+- **Zygisk Build Spoofing (`PlayIntegrityFork`)**: Binary-patched to operate directly from `/data/adb/modules/tricky_store` (no separate PIF folder required), injecting clean Pixel Canary build identities only into targeted Google Play processes.
+- **Automated Conflict & ROM-Hook Guard**: Detects and disables conflicting TrickyStore / TEESimulator / PIF modules on install and every boot (`conflict_scan.sh`), and suppresses competing custom ROM spoofers (`PixelPropsUtils`, `pihooks`, Infinity-X `Settings.Secure` hooks) via `rom_spoof_block.sh`.
+- **Safe Banking Architecture**: Locks Play Store (`com.android.vending!`), Play Services (`com.google.android.gms!`), and GSF (`com.google.android.gsf!`) in hardware generate mode (`!`) while keeping banking, wallet, and UPI apps **untouched (`Off`)** by default.
+
+---
+
+## How the Pipeline Works
+
+```mermaid
+flowchart LR
+    A["post-fs-data.sh<br/>Boot props, ROM-hook block & target defaults"] --> B["service.sh<br/>TEESimulator-RS injection + 24h Keybox Sync"]
+    B --> C["Zygisk PIF Hook<br/>Pixel Canary fingerprint + spoof.conf flags"]
+    C --> D["TEESimulator-RS Daemon<br/>Hardware Keybox + Security Patch + Safe Targets (!)"]
+    D --> E["Play Services / Store / GSF<br/>BASIC · DEVICE · STRONG Integrity"]
+    D -. "Left Untouched (Off)" .-> F["Banking, Wallet & UPI Apps"]
+```
+
+---
+
+## Requirements & What You Need
+
+| Requirement | Details |
+| :--- | :--- |
+| **Android Version** | **Android 10 – 17** (`MIN_SDK=29`, enforced during install) |
+| **Root Manager** | **KernelSU** (`KSU_VER_CODE >= 10670`), **KernelSU-Next**, **SukiSU**, **APatch**, or **Magisk v24.0+** |
+| **Zygisk Provider** | **Required** (one active Zygisk implementation — see matrix below) |
+| **Install Method** | Must be flashed inside your **Root Manager app** (`BOOTMODE=true`; flashing from TWRP/recovery is blocked) |
+| **Architecture (ABI)** | **Full stack (`TEE` + `Zygisk PIF`)**: `arm64-v8a` (includes `libcertgen.so`), `armeabi-v7a`<br>**TEE binaries only**: `x86_64`, `x86` (`module/zygisk/` ships ARM `arm64-v8a.so` and `armeabi-v7a.so`) |
+| **Verification App** *(Optional)* | [Play Integrity API Checker](https://play.google.com/store/apps/details?id=gr.nikolasspyr.integritycheck) (one-tap launch from **Verify Play Integrity** on the Home tab) |
+
+---
+
+## Root Managers & Zygisk Support
+
+`Nobi_Integrity_Fix` bundles `PlayIntegrityFork` inside `module/zygisk/`, so **an active Zygisk implementation is mandatory**. Choose the setup matching your root manager:
+
+| Setup | Compatibility | Recommended Configuration |
+| :--- | :---: | :--- |
+| **KernelSU / KernelSU-Next / SukiSU + Zygisk Next** | ✅ **Best** | Install **Zygisk Next**. Keep **UMount** enabled for ungranted apps and keep Play Services / Play Store ungranted in Superuser. |
+| **KernelSU / APatch + ReZygisk or NeoZygisk** | ✅ **Supported** | Supported standalone Zygisk providers; keep manager UMount active for non-root apps. |
+| **Magisk + Zygisk Next (or ReZygisk) + Shamiko** | ✅ **Supported** | Disable Magisk's built-in Zygisk; keep **Enforce DenyList OFF**. `denylist.sh` syncs GMS/Store/GSF/checkers automatically. |
+| **Magisk Built-in Zygisk + Shamiko** | ✅ **Supported** | Enable Magisk Zygisk, keep **Enforce DenyList OFF**, let Shamiko handle hiding using the DenyList entries. |
+| **Magisk Built-in Zygisk *(No Shamiko, Enforce ON)*** | ⚠️ **Caution** | **Do NOT add Google Play Services / Play Store / GSF to DenyList.** Built-in Zygisk enforcement strips PIF hooks from denied apps (`denylist.sh` detects this and leaves your list untouched). |
+
+### Automatically Disabled Conflicting Modules
+
+Do **not** install these alongside `Nobi_Integrity_Fix` — `customize.sh` and boot-time `conflict_scan.sh` automatically mark them disabled to prevent double-hooking `keystore2` or GMS:
+
+- **Keystore / TEE / Props**: `TrickyStore`, `tricky_store_v2`, `TEESimulator`, `TEESimulator-RS`, `teesim`, `tricky_addon`, `TA_utl`, `TA_enhanced`, `safetynet-fix`, `Universal_SafetyNet_Fix`, `MagiskHidePropsConf`, `Yurikey`, `specter`, `tsupport-advance`
+- **Standalone PIF Modules**: `playintegrityfix`, `playintegrityfork`, `play_integrity_fix`, `playcurl`, `playcurlNEXT`, `pif_strong`, `pif_force`
+
+---
+
+## Installation Guide
+
+1. **Set up Zygisk**: Install and enable **Zygisk Next**, **ReZygisk**, **NeoZygisk**, or Magisk built-in Zygisk (see [Zygisk Support](#root-managers--zygisk-support)).
+2. **Download**: Grab the latest `Nobi_Integrity_Fix-v1.0.0.zip` from [**Releases**](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix_OSS/releases).
+3. **Flash in Manager**: Open your Root Manager → **Modules** → **Install from storage** → select the `.zip`. *(Conflicting modules are disabled automatically; your existing `/data/adb/tricky_store/keybox.xml` and `custom.pif.prop` are preserved on upgrades.)*
+4. **Reboot**: Restart your device so `post-fs-data.sh`, `service.sh`, and `TEESimulator-RS` initialize cleanly.
+5. **Open WebUI or Run Action**:
+   - In **KernelSU / APatch** (or **KSUWebUI** / **WebUI-X** on Magisk), tap **WebUI** on the `Nobi_Integrity_Fix` module card.
+   - Or tap **Action (`>_`)** to run the 5-stage Quick Refresh & Doctor script (`action.sh`).
+6. **Verify Integrity**: Tap **Verify Play Integrity** on the Home banner to flush GMS caches and launch Play Integrity API Checker.
+
+---
+
+## Keybox Setup, CRL & Status Thresholds
+
+### Two Keybox Modes
+1. **Cloud Shield (`24h` Auto-Sync — Default)**:
+   - Automatically provisions and refreshes `keybox.xml` on a fixed **24-hour** schedule when `Custom Local Keybox Mode` is off.
+   - If a fresh install has no keybox yet, `service.sh` retries with progressive backoff (`5m → 15m → 1h → 6h → 24h`) until a valid keybox lands.
+   - Every download uses atomic staging, HTTP conditional/SHA-256 deduplication, XML structure validation, and a live Google CRL check before replacing an active keybox.
+2. **Manual `.xml` Setup**:
+   - In the **Keybox** tab, pick a `keybox.xml` file from storage or paste raw `<AndroidAttestation>` XML.
+   - Installing a local `.xml` automatically enables **Custom Local Keybox Mode** so the 24-hour background sync never overwrites your private keybox.
+
+### Unified Status Color Rules
+
+Status cards on the **Home Hero**, **Keybox Certificate Inspector**, and **Root Manager module card** follow the same semantic rules across all themes (`Dark`, `Light`, `AMOLED`, dynamic/accent palettes):
+
+| Condition | Card & Badge Color | Status Label |
+| :--- | :---: | :--- |
+| Valid, CRL clean, **`> 3` days remaining** | 🟢 **Green** | `STRONG PASS` / `Certificate Chain Valid` |
+| Valid, **`0 – 3` days remaining** | 🟡 **Yellow** | `EXPIRING SOON` / `[WARNING]` |
+| Expired (`< 0d`), revoked in CRL, invalid XML, or missing | 🔴 **Red** | `ACTION NEEDED` / `KEYBOX REVOKED` / `[EXPIRED]` |
+
+---
+
+## WebUI Features (5-Tab Control Center)
+
+All UI assets inside `module/webroot/` are completely self-contained and offline-first (zero external CDNs).
+
+| Tab | Capabilities |
+| :--- | :--- |
+| **Home** | • Auto-detected header (`<Device> · Android <Ver> · <Root Manager>`) supporting KernelSU, KernelSU-Next, SukiSU, APatch, and Magisk<br>• Semantic verdict hero with `Verify Play Integrity` and `Flush GMS` buttons<br>• Quick strip (`Sync Keybox`, `Check CRL`, `Export Logs`)<br>• **6-Point Pipeline Health Doctor** (`SELinux`, `Boot AVB0`, `keystore2`, `TEE / Watch`, `Patch Sync`, `Keybox CRL`) with one-tap **Auto-Fix** actions<br>• Modal **Console Drawer** (`Live` / `Boot` / `Fetch` / `Scrub` logs) |
+| **Keybox** | • `24h` Cloud Shield cadence card + `Sync Cloud Keybox Now`<br>• **Auto Keybox Sync** & **Custom Local Keybox Mode** lock switches<br>• Promoted **Manual Keybox Setup** (device `.xml` picker + raw XML paste)<br>• Pure-JS **X.509 ASN.1 Inspector** (algorithm badges, Subject, Root CA, Serial, expiry days left)<br>• Live **Google CRL Check** & **Rotate Backup** (`keybox_backup.xml`) |
+| **Profiles** | • **Online Canary Fetch** querying current Google Android Canary fingerprints<br>• **23 Bundled Google Pixel 6 – 11 Series Presets** (`Pixel 6`, `6 Pro`, `6a [STRONG]`, `7`/`7 Pro`/`7a`, `8`/`8 Pro`/`8a`, `9`/`9 Pro`/`9 Pro XL`/`9 Pro Fold`/`9a`, `10`/`10 Pro`/`10 Pro XL`/`10 Pro Fold`/`10a`, `11`/`11 Pro`/`11 Pro XL`/`11 Pro Fold`)<br>• **Profile Parameters** form/raw editor & `.pif.prop` / `.pif.json` importer<br>• Per-partition security patch overrides (`system`, `vendor`, `boot` → `security_patch.txt`) |
+| **Targets** | • **Safe Target Architecture** enforcing `!` on Play Store, GMS, and GSF while leaving fintech/UPI/banking apps `Off`<br>• Category filters (`All 3rd Party`, `Active`, `Banking & UPI`, `Detectors`, `System`) + live search<br>• Per-app mode cycling (`Off` → `Auto` → `Gen !`), custom package adder, and per-app secondary `.xml` keybox routing |
+| **System** | • **Appearance** (`Auto` / `Dark` / `Light` + dynamic system colors or built-in accent palettes incl. `AMOLED Pitch`)<br>• **Engine & Anti-Detection Switches**: `Auto Fingerprint Sync`, `Block ROM PI Spoofing`, `Hide LineageOS Health Props`, `Prop-Sync Security Patch`, `Quiet Logcat & Traces`, `Auto-Sync Magisk DenyList`, `Manager Card Status`<br>• Live **`spoof.conf` Flag Overrides** (`spoofBuild`, `spoofProps`, `spoofVendingFinger`, `spoofProvider`, `spoofSignature`, `spoofVendingSdk`)<br>• Portable `.tar.gz` config **Backup & Restore**, redacted **Export Logs**, and **Reset Defaults** |
+
+---
+
+## Module Action (`action.sh`) & Self-Healing
+
+Running the module **Action** (or `su -c sh /data/adb/modules/tricky_store/action.sh`) runs an instant 5-step health & recovery check:
+
+1. **Target Whitelist**: Repairs missing `com.google.android.gms!`, `com.android.vending!`, `com.google.android.gsf!` entries while preserving Safe Mode.
+2. **Keybox Certificate Health**: Validates `keybox.xml`, triggers remote Cloud Shield sync if missing/invalid (when unlocked), checks Google CRL, and rotates to `keybox_backup.xml` on revocation.
+3. **Spoof Identity Matrix**: Ensures an active Pixel 6a (`bluejay`, SDK 32) or custom PIF identity and synchronizes `security_patch.txt`.
+4. **Keystore Interception**: Confirms `TEESimulator-RS` is alive and hooked into `keystore2`, restarting it cleanly if needed.
+5. **Service Recycling**: Purges DroidGuard/attestation caches (`as_killpi`) and primes a fresh Play Integrity check.
+
+All module state, logs, backups, and config live locally in `/data/adb/tricky_store/nobi/` (`0700`/`0600`), and diagnostic log exports redact tokens, API keys, URL query secrets, and keybox private keys automatically.
+
+---
+
+## Build & Verify From Source
+
+Prerequisites: Python `3.10+` and POSIX `sh`.
+
+```bash
+# 1. Check POSIX shell syntax across all module scripts
+for f in module/*.sh module/daemon; do sh -n "$f"; done
+
+# 2. Build deterministic flashable archive (out/Nobi_Integrity_Fix-v1.0.0.zip)
+python3 build.py
+
+# 3. Verify archive CRC, POSIX modes, LF endings, and installer completeness
+python3 verify.py
+```
+
+`verify.py` confirms `SUCCESS: Module verification passed; ready for flashing.` with zero path-traversal, CRLF, or permission issues.
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely Cause & Fix |
+| :--- | :--- |
+| **Only `BASIC` / `DEVICE`, no `STRONG`** | • Keybox expired/revoked → open **Keybox**, tap **Check Google CRL** or **Sync Cloud Keybox Now**.<br>• Fingerprint has `DEVICE_INITIAL_SDK_INT > 32` → switch to **Google Pixel 6a (bluejay) [STRONG]** in **Profiles**.<br>• Date/clock mismatch or custom ROM hook active → verify system time is accurate and keep **Block ROM PI Spoofing** ON in **System**, then tap **Flush GMS**. |
+| **`keystore2` shows `NOT HOOKED` in Doctor** | • Kernel `ptrace_scope` or another TrickyStore/TEESimulator module interfered → tap **Restart TEE** in Doctor or remove any competing TEE/TrickyStore modules. |
+| **Fails everything on Magisk** | • **Enforce DenyList** is ON with GMS/Play Store listed under Built-in Zygisk → turn **Enforce DenyList OFF** (use Shamiko or Zygisk Next). |
+| **GMS shows old verdict after fix** | • DroidGuard cached the previous token → tap **Flush GMS** (deep cache wipe) or **Verify Play Integrity** on the Home tab. |
+
+---
+
+## Credits & License
+
+Licensed under the [**GNU General Public License v3.0 (GPL-3.0)**](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for development and responsible disclosure guidelines.
+
+Built around upstream open-source work:
+
+- **[5ec1cff](https://github.com/5ec1cff)** — TrickyStore & TEESimulator-RS
+- **[JingMatrix](https://github.com/JingMatrix)** — TEESimulator
+- **[chiteroman](https://github.com/chiteroman)** & **[osm0sis](https://github.com/osm0sis)** — PlayIntegrityFix / PlayIntegrityFork
+- **[KOWX712](https://github.com/KOWX712)** — PlayIntegrityFix enhancements
+- **[Vagelis1608](https://github.com/Vagelis1608)** — Android Canary fingerprint tooling
+- **[Nikolas Spyridakis](https://github.com/nikolasspyr)** — Play Integrity API Checker
+- **[tiann](https://github.com/tiann)**, **[bmax121](https://github.com/bmax121)**, **[topjohnwu](https://github.com/topjohnwu)** — KernelSU, APatch, and Magisk
+
+Maintained by **[NavajyotiBayan](https://github.com/NavajyotiBayan)**.
