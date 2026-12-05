@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="module/banner.png" alt="Nobi_Integrity_Fix Banner" width="820" />
+
 # Nobi_Integrity_Fix
 
 **Hardware-grade Play Integrity suite pairing `TEESimulator-RS`, `PlayIntegrityFork`, Google CRL checks, and an offline-first WebUI.**
@@ -24,6 +26,7 @@
 - [Installation Guide](#installation-guide)
 - [Keybox Setup, CRL & Status Thresholds](#keybox-setup-crl--status-thresholds)
 - [WebUI Features (5-Tab Control Center)](#webui-features-5-tab-control-center)
+  - [WebUI Showcase](#webui-showcase)
 - [Module Action (`action.sh`) & Self-Healing](#module-action-actionsh--self-healing)
 - [Build & Verify From Source](#build--verify-from-source)
 - [Troubleshooting](#troubleshooting)
@@ -136,6 +139,46 @@ All UI assets inside `module/webroot/` are completely self-contained and offline
 | **Profiles** | • **Online Canary Fetch** querying current Google Android Canary fingerprints<br>• **23 Bundled Google Pixel 6 – 11 Series Presets** (`Pixel 6`, `6 Pro`, `6a [STRONG]`, `7`/`7 Pro`/`7a`, `8`/`8 Pro`/`8a`, `9`/`9 Pro`/`9 Pro XL`/`9 Pro Fold`/`9a`, `10`/`10 Pro`/`10 Pro XL`/`10 Pro Fold`/`10a`, `11`/`11 Pro`/`11 Pro XL`/`11 Pro Fold`)<br>• **Profile Parameters** form/raw editor & `.pif.prop` / `.pif.json` importer<br>• Per-partition security patch overrides (`system`, `vendor`, `boot` → `security_patch.txt`) |
 | **Targets** | • **Safe Target Architecture** enforcing `!` on Play Store, GMS, and GSF while leaving fintech/UPI/banking apps `Off`<br>• Category filters (`All 3rd Party`, `Active`, `Banking & UPI`, `Detectors`, `System`) + live search<br>• Per-app mode cycling (`Off` → `Auto` → `Gen !`), custom package adder, and per-app secondary `.xml` keybox routing |
 | **System** | • **Appearance** (`Auto` / `Dark` / `Light` + dynamic system colors or built-in accent palettes incl. `AMOLED Pitch`)<br>• **Engine & Anti-Detection Switches**: `Auto Fingerprint Sync`, `Block ROM PI Spoofing`, `Hide LineageOS Health Props`, `Prop-Sync Security Patch`, `Quiet Logcat & Traces`, `Auto-Sync Magisk DenyList`, `Manager Card Status`<br>• Live **`spoof.conf` Flag Overrides** (`spoofBuild`, `spoofProps`, `spoofVendingFinger`, `spoofProvider`, `spoofSignature`, `spoofVendingSdk`)<br>• Portable `.tar.gz` config **Backup & Restore**, redacted **Export Logs**, and **Reset Defaults** |
+
+### WebUI Showcase
+
+#### Dark Theme
+
+<table>
+  <tr>
+    <th align="center">Home</th>
+    <th align="center">Keybox</th>
+    <th align="center">Profiles</th>
+    <th align="center">Targets</th>
+    <th align="center">System</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/dark_home.png" alt="WebUI Home (Dark)" width="170" /></td>
+    <td align="center"><img src="docs/screenshots/dark_keybox.png" alt="WebUI Keybox (Dark)" width="170" /></td>
+    <td align="center"><img src="docs/screenshots/dark_profiles.png" alt="WebUI Profiles (Dark)" width="170" /></td>
+    <td align="center"><img src="docs/screenshots/dark_targets.png" alt="WebUI Targets (Dark)" width="170" /></td>
+    <td align="center"><img src="docs/screenshots/dark_system.png" alt="WebUI System (Dark)" width="170" /></td>
+  </tr>
+</table>
+
+#### Light Theme
+
+<table>
+  <tr>
+    <th align="center">Home</th>
+    <th align="center">Keybox</th>
+    <th align="center">Profiles</th>
+    <th align="center">Targets</th>
+    <th align="center">System</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/light_home.png" alt="WebUI Home (Light)" width="170" /></td>
+    <td align="center"><img src="docs/screenshots/light_keybox.png" alt="WebUI Keybox (Light)" width="170" /></td>
+    <td align="center"><img src="docs/screenshots/light_profiles.png" alt="WebUI Profiles (Light)" width="170" /></td>
+    <td align="center"><img src="docs/screenshots/light_targets.png" alt="WebUI Targets (Light)" width="170" /></td>
+    <td align="center"><img src="docs/screenshots/light_system.png" alt="WebUI System (Light)" width="170" /></td>
+  </tr>
+</table>
 
 ---
 
