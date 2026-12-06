@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.1 (1001)
+
+- **Bootloop Guard & Early Crash Forensics (`boot_guard.sh`)**: Automatically tracks boot progress across `post-fs-data.sh` → `service.sh`, logs timestamped stage checkpoints (`boot_trace.log` / `boot_trace.prev.log`), captures `TEESimulator-RS` daemon stderr (`tee_daemon.log`), `pstore`/`last_kmsg`, SELinux `avc: denied` entries, and tombstone headers, and automatically disables the module after 2 consecutive failed boots while mirroring a redacted crash report to `/sdcard/Download/Nobi_Crash_Report_*.txt`.
+- **Android 10–11 `keystore` & Root Manager Fixes**: Fixed false `NOT HOOKED` red errors in Doctor and `collect_logs.sh` on Android 10–11 (`API 29–30`) by falling back to `pidof keystore`, improved `APatch` + `neozygisk`/`zygisk_neo` checks in `customize.sh`, and prioritized active root manager state (`KSU`/`APATCH`/`magiskd`) in WebUI header detection.
+- **WebUI Crash Tab & GitHub Bug Report Flow**: Added `Bootloop Protection` toggle in System settings, `Crash` log viewer tab + `Bug ↗` link in Console Drawer, Doctor crash alerts with `Clear Guard`, and `.github/ISSUE_TEMPLATE/bug_report.yml`.
+
 ## v1.0.0 (1000)
 
 - **Initial Open-Source Public Release**: Hardware-grade Play Integrity module combining `TEESimulator-RS`, `PlayIntegrityFork`, Google attestation CRL verification, and an offline-first 5-tab WebUI.

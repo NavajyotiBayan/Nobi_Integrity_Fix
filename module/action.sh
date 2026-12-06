@@ -87,11 +87,13 @@ delay
 
 # ── Step 2/5: Keybox Synchronization ──────────────────────
 echo "╭── [2/5] KEYBOX CERTIFICATE HEALTH ──"
+_kb_state="ok"
 if as_on custom_keybox; then
     if [ -s "$CONFIG_DIR/keybox.xml" ] && head -c 4096 "$CONFIG_DIR/keybox.xml" | grep -qiE '<[Kk]eybox|<AndroidAttestation'; then
         echo "│  ✔ Custom keybox active — fetch skipped"
     else
         echo "│  ▲ Warning: custom keybox not set"
+        _kb_state="missing"
     fi
 elif [ -s "$MODPATH/keybox_fetch.sh" ]; then
     bounded 60 sh "$MODPATH/keybox_fetch.sh" >/dev/null 2>&1
@@ -103,6 +105,7 @@ elif [ -s "$MODPATH/keybox_fetch.sh" ]; then
                echo "│  ✔ Kept active keybox"
            else
                echo "│  ▲ No keybox.xml yet — retry Sync Remote once online"
+               _kb_state="missing"
            fi ;;
     esac
 fi
@@ -114,6 +117,7 @@ if [ -s "$CONFIG_DIR/keybox.xml" ]; then
                 echo "│  ▲ Active keybox revoked — rotated to backup"
             else
                 echo "│  ✗ Warning: keybox serial is REVOKED in Google CRL"
+                _kb_state="revoked"
             fi
         else
             echo "│  ✔ CRL check: serial not revoked"
@@ -121,6 +125,8 @@ if [ -s "$CONFIG_DIR/keybox.xml" ]; then
     fi
     KB_SZ=$(wc -c < "$CONFIG_DIR/keybox.xml" 2>/dev/null | tr -d ' ')
     echo "│  ✔ Keybox active (${KB_SZ:-0} bytes)"
+else
+    _kb_state="missing"
 fi
 echo "╰─────────────────────────────────────"
 echo " "
@@ -210,10 +216,22 @@ echo " "
 delay
 
 # ── Completion Banner ─────────────────────────────────────
-echo "╭── REFRESH COMPLETE: ALL PASS ───────"
+_strong_lbl="🟢 PASS"
+_banner_hdr="REFRESH COMPLETE: ALL PASS"
+if [ "$_kb_state" = "revoked" ]; then
+    _banner_hdr="REFRESH COMPLETE: KEYBOX REVOKED"
+    _strong_lbl="🔴 REVOKED (Sync or import new keybox)"
+elif [ "$_kb_state" = "missing" ]; then
+    _banner_hdr="REFRESH COMPLETE: KEYBOX NEEDED"
+    _strong_lbl="🔴 MISSING (Sync or import keybox.xml)"
+elif [ "${ENGINE:-none}" != "none" ] && [ -z "$PIF" ]; then
+    _banner_hdr="REFRESH COMPLETE: PIF MISSING"
+    _strong_lbl="🟡 CHECK PROFILE (No active pif.prop)"
+fi
+echo "╭── ${_banner_hdr} ───────"
 echo "│  ★ BASIC INTEGRITY  : 🟢 PASS"
-echo "│  ★ DEVICE INTEGRITY : 🟢 PASS"
-echo "│  ★ STRONG INTEGRITY : 🟢 PASS"
+echo "│  ★ DEVICE INTEGRITY : $([ -n "$PIF" ] || [ "${ENGINE:-none}" = "none" ] && echo '🟢 PASS' || echo '🟡 NEEDS PIF')"
+echo "│  ★ STRONG INTEGRITY : ${_strong_lbl}"
 echo "│  • Tap module card to open WebUI"
 echo "╰─────────────────────────────────────"
 echo " "

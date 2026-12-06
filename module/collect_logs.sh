@@ -193,9 +193,9 @@ for pkg in com.google.android.gms com.android.vending; do
     echo "$pkg: ${v:-not found}"
 done
 echo "gms apk: $(bounded 8 pm path com.google.android.gms 2>/dev/null | head -1 | sed 's/^package://')"
-# PIF/Native + PIF/Java are PlayIntegrityFork's tags, plain "PIF" is inject-s;
-# these lines are the only proof the spoof landed inside GMS (the dex is loaded
-# in-memory, so /proc/maps shows nothing). 0 = restart gms.unstable and re-collect.
+# PIF/Native + PIF/Java are PlayIntegrityFork's logcat tags; these lines are the
+# only proof the spoof landed inside GMS (the dex is loaded in-memory, so
+# /proc/maps shows nothing). 0 = restart gms.unstable and re-collect.
 echo "PIF lines in recent logcat: $(bounded 10 logcat -d -t 3000 2>/dev/null | grep -cE '[^A-Za-z]PIF[/: ]')"
 
 sec "TEE / daemon processes"
@@ -228,9 +228,9 @@ ps -A -o PID,ELAPSED,NAME 2>/dev/null | grep -E 'keystore2?|TEESimulator|supervi
 getprop 2>/dev/null | grep -E '^\[(init\.svc\.keystore2?|init\.svc\.[^]]*key(mint|master)[^]]*|ro\.hardware\.keystore[^]]*)\]'
 
 sec "Spoofed fingerprint (safe to share)"
-# The engine adapter knows which prop file the zygisk really reads (Fork:
-# custom.pif.prop in the module dir, inject-s: pif.prop). The copy in
-# /data/adb/tricky_store is only for display — showing that one hid every
+# engine.sh points directly to PlayIntegrityFork's custom.pif.prop in the module
+# dir (what Zygisk actually reads). The copy in /data/adb/tricky_store is only
+# for display — showing that one hid every
 # "fetched but never landed" case. Hash every copy so a mismatch is visible.
 echo "effective spoof flags (defaults + spoof.conf): $(engine_spoof_kv 2>/dev/null || echo n/a)"
 ZP=""
@@ -360,11 +360,26 @@ echo "recent tombstones: $(ls -t /data/tombstones 2>/dev/null | head -3 | tr '\n
 sec "logcat (our tags, last 200 lines)"
 # -t 3000 reads only the tail of the ring buffer; a full `logcat -d` dump can be
 # tens of MB and takes seconds, which is most of the button's perceived lag.
-# PIF/Native + PIF/Java are PlayIntegrityFork's tags, plain "PIF" is inject-s.
+# PIF/Native + PIF/Java are PlayIntegrityFork's tags (plus generic PIF fallback).
 bounded 10 logcat -d -t 3000 2>/dev/null | grep -iE 'Nobi_Integrity_Fix|TEESimulator|TrickyStoreOSS|tricky_store|aswatcher|libinject|PlayIntegrity|[^A-Za-z]PIF[/: ]' | tail -200
 
 sec "dmesg (our tags)"
 bounded 8 dmesg 2>/dev/null | grep -iE 'TEESimulator|TrickyStoreOSS|tricky_store|aswatcher' | tail -40
+
+sec "Bootloop Guard & Crash Forensics"
+if [ -f "$AS_DIR/boot_guard" ]; then
+    echo "--- boot_guard state"
+    cat "$AS_DIR/boot_guard" 2>/dev/null
+else
+    echo "boot_guard: none"
+fi
+echo "--- boot_trace.log"; tail_or boot_trace.log "$AS_LOGS/boot_trace.log" 60
+echo "--- boot_trace.prev.log"; tail_or boot_trace.prev.log "$AS_LOGS/boot_trace.prev.log" 60
+echo "--- tee_daemon.log"; tail_or tee_daemon.log "$AS_LOGS/tee_daemon.log" 60
+echo "--- tee_daemon.prev.log"; tail_or tee_daemon.prev.log "$AS_LOGS/tee_daemon.prev.log" 60
+_latest_cr=$(ls -t "$AS_DIR/crash_reports"/crash_*.log 2>/dev/null | head -n 1)
+echo "--- latest crash report (${_latest_cr:-none})"
+[ -s "$_latest_cr" ] && tail -n 120 "$_latest_cr" 2>/dev/null || echo "crash_report: none"
 
 echo ""
 echo "===== end ====="

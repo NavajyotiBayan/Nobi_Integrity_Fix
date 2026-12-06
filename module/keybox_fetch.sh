@@ -3,7 +3,7 @@
 #
 # Supports:
 # 1. Private/Public GitHub repository via GitHub REST API (with or without PAT token)
-# 2. Direct raw URL (GitHub raw, GitLab raw, CleveresTricky server or custom VPS)
+# 2. Direct raw URL (GitHub raw, GitLab raw, Cloudflare Worker, or custom endpoint)
 # 3. Base64 or plaintext XML payloads
 #
 #   sh keybox_fetch.sh [--force]

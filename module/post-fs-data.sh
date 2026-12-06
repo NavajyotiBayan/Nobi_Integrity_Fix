@@ -11,11 +11,21 @@ MODPATH="${0%/*}"
 [ -n "$AS_TMP" ] && rm -rf "$AS_TMP"/* 2>/dev/null
 command -v st_del >/dev/null 2>&1 && { st_del refresh; st_del ts_loop; st_del teesim_loop; }
 
+# --- Bootloop Guard & Early Stage Tracer ----------------------------------
+if [ -f "$MODPATH/boot_guard.sh" ]; then
+    . "$MODPATH/boot_guard.sh"
+    bg_begin
+    if [ "$?" = "2" ]; then
+        exit 0
+    fi
+fi
+
 # Our PIF zygisk binary is binary-patched at build time to read its dex/config
 # from /data/adb/modules/tricky_store (our module dir) instead of the upstream
 # hardcoded /data/adb/modules/playintegrityfix. So there is NO separate
 # playintegrityfix folder to create here — everything lives under our module.
-[ -f "$MODPATH/common_setup.sh" ] && . $MODPATH/common_setup.sh
+command -v bg_stage >/dev/null 2>&1 && bg_stage "[02] common_setup"
+[ -f "$MODPATH/common_setup.sh" ] && . "$MODPATH/common_setup.sh"
 
 # --- DenyList: intentionally NOT managed ---------------------------------
 # We must never force "Enforce DenyList" on. With Zygisk Next / ReZygisk /
@@ -28,9 +38,11 @@ command -v st_del >/dev/null 2>&1 && { st_del refresh; st_del ts_loop; st_del te
 # --- Security patch level (attestation + Build consistency) ---------------
 # Writes /data/adb/tricky_store/security_patch.txt for the TEE attestation and
 # pins ro.build.version.security_patch to match the spoofed fingerprint.
+command -v bg_stage >/dev/null 2>&1 && bg_stage "[03] sync_patch_boot"
 [ -f "$MODPATH/sync_patch.sh" ] && sh "$MODPATH/sync_patch.sh" boot 2>/dev/null
 
 # --- Bootloader / verified boot props (required for STRONG, harmless if already correct) ---
+command -v bg_stage >/dev/null 2>&1 && bg_stage "[04] boot_props"
 
 # Samsung
 resetprop_if_diff ro.boot.warranty_bit 0
@@ -104,6 +116,8 @@ fi
 
 # Disable ROM-level spoof engines (PixelPropsUtils / pihooks / entryhooks)
 # before GMS starts. Gated by rom_spoof_block in nobi/config.
+command -v bg_stage >/dev/null 2>&1 && bg_stage "[05] rom_spoof_block"
 if [ -s "$MODPATH/rom_spoof_block.sh" ]; then
     sh "$MODPATH/rom_spoof_block.sh" 2>/dev/null || true
 fi
+command -v bg_stage >/dev/null 2>&1 && bg_stage "[06] post_fs_data_done"

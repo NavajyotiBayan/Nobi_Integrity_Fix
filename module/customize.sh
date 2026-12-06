@@ -133,7 +133,7 @@ install_file "engine.sh" "$MODPATH"
 . "$MODPATH/engine.sh"
 
 for f in module.prop service.sh post-fs-data.sh action.sh \
-         uninstall.sh common_func.sh as_store.sh sepolicy.rule \
+         uninstall.sh common_func.sh as_store.sh boot_guard.sh sepolicy.rule \
          keybox_fetch.sh keybox_crl.sh doctor.sh doctor_fix.sh aswatcher.sh backup_ctl.sh vbmeta_digest.sh clean_gms.sh launch_checker.sh profile_ctl.sh target_ctl.sh build_target_txt.sh status_fetch.sh description.txt \
          rom_spoof_block.sh conflict_scan.sh sync_patch.sh patch_resolve.sh beta_pif.sh \
          denylist.sh \
@@ -223,23 +223,30 @@ mkdirp "$CONFIG_DIR"
 if [ -f "$MODPATH/as_store.sh" ]; then
   MODPATH="$MODPATH" sh "$MODPATH/as_store.sh" migrate 2>/dev/null
 fi
+if [ -f "$MODPATH/boot_guard.sh" ]; then
+  MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" sh "$MODPATH/boot_guard.sh" clear >/dev/null 2>&1 || :
+fi
 ui_print "│  ✔ Root storage: tricky_store/nobi"
 
 # Clean obsolete unused helpers and legacy offline keybox files from prior versions
 rm -f "$MODPATH/prop_unify.sh" "$MODPATH/keybox_info.sh" "$MODPATH/keybox.xml" "$MODPATH/restore_keybox.sh" 2>/dev/null
 
 # Restore or initialize PIF (Default Pixel 6a bluejay)
+_custom_pif_ok=0
 if [ -s "$CONFIG_DIR/custom.pif.prop" ] && \
    grep -q '^custom_pif=1' "$CONFIG_DIR/nobi/config" 2>/dev/null; then
   if engine_install_pif "$CONFIG_DIR/custom.pif.prop" 2>/dev/null; then
+    _custom_pif_ok=1
     ui_print "│  ✔ Custom profile restored"
   fi
 fi
-if [ ! -s "$CONFIG_DIR/pif.prop" ]; then
-  cp -f "$MODPATH/pif_fallback_1.prop" "$CONFIG_DIR/pif.prop" 2>/dev/null
-  ui_print "│  ✔ Profile : Pixel 6a (Canary bluejay)"
-else
-  ui_print "│  ✔ Profile : Retained active identity"
+if [ "$_custom_pif_ok" = "0" ]; then
+  if [ ! -s "$CONFIG_DIR/pif.prop" ]; then
+    cp -f "$MODPATH/pif_fallback_1.prop" "$CONFIG_DIR/pif.prop" 2>/dev/null
+    ui_print "│  ✔ Profile : Pixel 6a (Canary bluejay)"
+  else
+    ui_print "│  ✔ Profile : Retained active identity"
+  fi
 fi
 
 # Keybox configuration (online sync only — no stale offline keybox shipped)
@@ -255,10 +262,14 @@ else
 fi
 ui_print "│  ✔ AutoSync: 24h background refresh"
 
-# Target list - enforce curated safe targets
-install_file "target.txt" "$CONFIG_DIR"
+# Target list - preserve existing user target.txt on updates, seed only if absent
+if [ ! -s "$CONFIG_DIR/target.txt" ]; then
+  install_file "target.txt" "$CONFIG_DIR"
+  ui_print "│  ✔ Targets : Core GMS safe set active"
+else
+  ui_print "│  ✔ Targets : Preserved existing configuration"
+fi
 chmod 644 "$CONFIG_DIR/target.txt" 2>/dev/null
-ui_print "│  ✔ Targets : Core GMS safe set active"
 ui_print "╰─────────────────────────────────────"
 ui_print " "
 

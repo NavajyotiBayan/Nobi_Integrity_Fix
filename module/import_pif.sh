@@ -3,9 +3,9 @@
 #
 # Accepts either a pif.prop (KEY=VALUE lines) or a pif.json (flat JSON object,
 # the format PlayIntegrityFix / PlayIntegrityFork ship). JSON is converted to
-# KEY=VALUE prop lines, then handed to the engine adapter so it lands in the
-# exact file this build's zygisk reads (pif.prop for inject-s, custom.pif.prop
-# for Fork via migrate.sh) with the STRONG spoof flags applied.
+# KEY=VALUE prop lines, then handed to engine_install_pif so it lands in the
+# active PlayIntegrityFork custom.pif.prop via migrate.sh with the STRONG
+# spoof flags applied.
 #
 # Usage:  sh import_pif.sh /path/to/pif.json
 # Prints "OK" and exits 0 on success; prints "ERR: <reason>" and exits 1 otherwise.
@@ -47,7 +47,8 @@ if [ "$FIRST" = "{" ]; then
         printf '%s=%s\n' "$k" "$v"
     done >> "$TMP"
 else
-    cp -f "$SRC" "$TMP" 2>/dev/null
+    tr -d '\r' < "$SRC" > "$TMP" 2>/dev/null
+    printf '\n' >> "$TMP"
 fi
 
 if ! grep -q '^FINGERPRINT=google/' "$TMP" 2>/dev/null && \
@@ -91,9 +92,9 @@ if engine_install_pif "$TMP"; then
     # in the module dir is the active one from here on.
     rm -f "$CONFIG_DIR/pif.prop" 2>/dev/null
     # Persist the imported source under CONFIG_DIR (survives a module reinstall,
-    # which wipes the module dir). On Fork / inject-s the active pif lives in the
-    # module dir, so updating the module would otherwise lose it while custom_pif
-    # stays 1 and leave the device with no spoof identity. customize.sh restores
+    # which wipes the module dir). On PlayIntegrityFork the active pif lives in
+    # the module dir, so updating the module would otherwise lose it while
+    # custom_pif stays 1 and leave the device with no spoof identity. customize.sh restores
     # this copy into the fresh module dir on the next install. Back up the source
     # (not the finished custom.pif.prop) so the restore re-runs the identical,
     # already-proven engine_install_pif path and can't hit migrate.sh's "No

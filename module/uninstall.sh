@@ -66,10 +66,16 @@ revert_spoof persist.sys.pihooks.disable.gms_props                 true
 revert_spoof persist.sys.pihooks.disable.gms_key_attestation_block true
 revert_spoof persist.sys.entryhooks_enabled                        false
 revert_spoof persist.sys.spoof.gms                                 false
+revert_spoof persist.sys.pixelprops                                false
 revert_spoof persist.sys.pixelprops.gms                            false
 revert_spoof persist.sys.pixelprops.gapps                          false
 revert_spoof persist.sys.pixelprops.google                         false
 revert_spoof persist.sys.pixelprops.pi                             false
+revert_spoof persist.sys.pixelprops.qsb                            false
+revert_spoof persist.sys.pixelprops.all                            false
+revert_spoof persist.sys.pixelprops.gphotos                        false
+revert_spoof persist.sys.gameprops.enabled                         false
+revert_spoof persist.sys.pixelprops.vending                        false
 revert_spoof persist.sys.pp.gms                                    false
 revert_spoof persist.sys.pp.finsky                                 false
 revert_spoof persist.sys.pihooks.first_api_level                   ""

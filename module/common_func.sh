@@ -31,7 +31,11 @@ persistprop() {
 }
 
 RESETPROP="resetprop -n"
-[ -f /data/adb/magisk/util_functions.sh ] && [ "$(grep MAGISK_VER_CODE /data/adb/magisk/util_functions.sh | cut -d= -f2)" -lt 27003 ] && RESETPROP=resetprop_hexpatch
+if [ -f /data/adb/magisk/util_functions.sh ]; then
+    _mv=$(grep -m1 '^MAGISK_VER_CODE=' /data/adb/magisk/util_functions.sh 2>/dev/null | cut -d= -f2 | tr -cd '0-9')
+    case "$_mv" in ''|*[!0-9]*) ;; *) [ "$_mv" -lt 27003 ] && RESETPROP=resetprop_hexpatch ;; esac
+    unset _mv
+fi
 
 # resetprop_hexpatch [-f|--force] <prop name> <new value>
 resetprop_hexpatch() {
@@ -91,9 +95,9 @@ if [ "$(getprop sys.boot_completed)" != "1" ]; then
     ui_print() { return; }
 fi
 
-# --- Download helpers (needed by inject-s autopif.sh) --------------------
-# Merged from PlayIntegrityFix v4.7-inject-s common_func.sh. inject-s's
-# autopif.sh sources OUR common_func.sh (path-patched), so these must exist.
+# --- Download & CLI helpers ---------------------------------------------
+# Upstream helper routines retained from AlwaysStrong / PlayIntegrityFix
+# common_func.sh so module scripts share consistent download/prop helpers.
 sleep_pause() {
     # APatch and KernelSU need this, but not KSU_NEXT / MMRL
     if [ -z "$MMRL" ] && [ -z "$KSU_NEXT" ] && { [ "$KSU" = "true" ] || [ "$APATCH" = "true" ]; }; then

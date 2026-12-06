@@ -74,15 +74,17 @@ scrub_traces() {
     }
   done
 
-  for tomb in /data/tombstones/tombstone_*; do
-    [ -f "$tomb" ] || continue
-    grep -q "TEESimulator\|aswatcher\|Nobi_Integrity_Fix" "$tomb" 2>/dev/null && {
-      sed -i "/$pat/d" "$tomb" 2>/dev/null
-      command -v restorecon >/dev/null 2>&1 && restorecon "$tomb" 2>/dev/null || :
-      log_private "sanitized tombstone: $tomb"
-      changed=1
-    }
-  done
+  if [ ! -f "${AS_DIR:-/data/adb/tricky_store/nobi}/boot_guard" ] || ! grep -q '^pending=1' "${AS_DIR:-/data/adb/tricky_store/nobi}/boot_guard" 2>/dev/null; then
+    for tomb in /data/tombstones/tombstone_*; do
+      [ -f "$tomb" ] || continue
+      grep -q "TEESimulator\|aswatcher\|Nobi_Integrity_Fix" "$tomb" 2>/dev/null && {
+        sed -i "/$pat/d" "$tomb" 2>/dev/null
+        command -v restorecon >/dev/null 2>&1 && restorecon "$tomb" 2>/dev/null || :
+        log_private "sanitized tombstone: $tomb"
+        changed=1
+      }
+    done
+  fi
 
   [ "$changed" = 1 ] && log_private "traces scrubbed"
 }

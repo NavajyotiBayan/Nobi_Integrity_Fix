@@ -1,5 +1,5 @@
 /**
- * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.0)
+ * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.1)
  * KernelSU Wallpaper Monet (/internal/colors.css), Edge-to-Edge Insets & Offline-First Controls
  */
 
@@ -244,6 +244,7 @@
     swDenylistGms: $("swDenylistGms"),
     descDenylistGms: $("descDenylistGms"),
     swStatusInd: $("swStatusInd"),
+    swBootloopGuard: $("swBootloopGuard"),
     spoofFlagsGrid: $("spoofFlagsGrid"),
     btnReapplySpoof: $("btnReapplySpoof"),
     selBackupArchive: $("selBackupArchive"),
@@ -377,7 +378,7 @@
   }
 
   function setBootSkeleton(on) {
-    [dom.heroCard, dom.cardPipelineHealth, document.querySelector(".overview-card")].forEach(function (el) {
+    [dom.heroCard, dom.cardPipelineHealth].forEach(function (el) {
       if (el) el.classList.toggle("is-skeleton", !!on);
     });
   }
@@ -499,6 +500,25 @@
 
   function loadDiskLog(mode) {
     if (!dom.terminalOutput) return;
+    function renderDiskLines(stdout) {
+      if (state.logMode !== mode) return;
+      var lines = sanitizeSecrets(stdout || "(no output)").split("\n");
+      var html = "";
+      lines.forEach(function (ln) {
+        if (!ln.trim()) return;
+        html += '<div class="log-line"><span>' + escapeHtml(ln) + "</span></div>";
+      });
+      dom.terminalOutput.innerHTML = html || '<div class="log-line"><span>(empty)</span></div>';
+      dom.terminalOutput.scrollTop = dom.terminalOutput.scrollHeight;
+    }
+
+    if (mode === "crash") {
+      dom.terminalOutput.innerHTML = '<div class="log-line"><span class="log-time">[crash]</span><span>Reading crash report &amp; boot_trace...</span></div>';
+      var crashCmd = '_cr=$(ls -t ' + shq(CFG + "/nobi/crash_reports") + '/crash_*.log 2>/dev/null | head -n 1); if [ -s "$_cr" ]; then tail -n 80 "$_cr"; elif [ -s ' + shq(CFG + "/nobi/logs/boot_trace.prev.log") + ' ]; then tail -n 60 ' + shq(CFG + "/nobi/logs/boot_trace.prev.log") + '; elif [ -s ' + shq(CFG + "/nobi/logs/tee_daemon.prev.log") + ' ]; then tail -n 60 ' + shq(CFG + "/nobi/logs/tee_daemon.prev.log") + '; else echo "(no crash reports recorded)"; fi';
+      ksuExecDeferred(crashCmd, 10000).then(function (r) { renderDiskLines(r.stdout); });
+      return;
+    }
+
     var fileMap = {
       boot: CFG + "/nobi/logs/action-boot.log",
       autopif: CFG + "/nobi/logs/autopif.log",
@@ -508,15 +528,7 @@
     if (!path) { renderSessionLogs(); return; }
     dom.terminalOutput.innerHTML = '<div class="log-line"><span class="log-time">[disk]</span><span>Reading ' + escapeHtml(path.split("/").pop()) + "...</span></div>";
     ksuExecDeferred("tail -n 60 " + shq(path) + " 2>/dev/null || echo '(log empty or not created yet)'", 10000).then(function (r) {
-      if (state.logMode !== mode) return;
-      var lines = sanitizeSecrets(r.stdout || "(no output)").split("\n");
-      var html = "";
-      lines.forEach(function (ln) {
-        if (!ln.trim()) return;
-        html += '<div class="log-line"><span>' + escapeHtml(ln) + "</span></div>";
-      });
-      dom.terminalOutput.innerHTML = html || '<div class="log-line"><span>(empty)</span></div>';
-      dom.terminalOutput.scrollTop = dom.terminalOutput.scrollHeight;
+      renderDiskLines(r.stdout);
     });
   }
 
@@ -906,6 +918,7 @@
           after: function () { refreshAll(); }
         };
   });
+  bindSwitch(dom.swBootloopGuard, "bootloop_guard");
 
   // Spoof Flags
   function renderSpoofFlags() {
@@ -1293,6 +1306,7 @@
           case "spoof_patch_props": setSwitchState(dom.swSpoofPatchProps, v === "1"); break;
           case "logcat_cleanup": setSwitchState(dom.swLogcatCleanup, v !== "0"); break;
           case "denylist_gms": setSwitchState(dom.swDenylistGms, v !== "0"); break;
+          case "bootloop_guard": setSwitchState(dom.swBootloopGuard, v !== "0"); break;
           case "patch_system": if (dom.patchSystemInput) dom.patchSystemInput.value = v; break;
           case "patch_vendor": if (dom.patchVendorInput) dom.patchVendorInput.value = v; break;
           case "patch_boot": if (dom.patchBootInput) dom.patchBootInput.value = v; break;
@@ -1412,6 +1426,14 @@
 
       if (d.conflicts > 0) {
         issues.push({ text: d.conflicts + " active conflicting module(s) detected.", level: "err", fix: "conflicts", label: "Disable" });
+      }
+      if (d.auto_disabled || d.last_crash_cause) {
+        issues.push({
+          text: (d.auto_disabled ? "Bootloop Guard tripped: " : "Prior boot crash: ") + (d.last_crash_cause || ("stage " + (d.last_crash_stage || "unknown"))) + " — Export Logs & attach on GitHub.",
+          level: d.auto_disabled ? "err" : "warn",
+          fix: "clear_guard",
+          label: "Clear Guard"
+        });
       }
 
       var kbHasErr = !!(d.keybox_revoked || !d.keybox_valid || d.keybox_expired);
@@ -2276,7 +2298,7 @@
     applyAppearance(state.theme, state.palette);
     setBootSkeleton(true);
     var stopSkel = function () { setBootSkeleton(false); };
-    logToTerminal("Nobi Integrity Fix v1.0.0 initialized.", "ok");
+    logToTerminal("Nobi Integrity Fix v1.0.1 initialized.", "ok");
 
     if (typeof ksu !== "undefined" && ksu.exec) {
       refreshAll().then(stopSkel, stopSkel);

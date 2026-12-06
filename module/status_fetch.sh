@@ -16,6 +16,10 @@ BASE_FILE="$MODPATH/description.txt"
 MODE="${1:-auto}"
 [ -f "$PROP" ] || exit 1
 
+if [ -f "$MODPATH/disable" ] && [ -f "$CONFIG_DIR/nobi/boot_guard" ] && grep -q '^auto_disabled=1' "$CONFIG_DIR/nobi/boot_guard" 2>/dev/null; then
+    exit 0
+fi
+
 _write_desc() {
     _want="$1"
     _have=$(grep -m1 '^description=' "$PROP")
@@ -77,17 +81,36 @@ fi
 DAYS_LEFT=""
 EXP_DATE=""
 
-# Method A: Try openssl if available on device (pure awk civil-date epoch for Android Toybox compatibility)
+# Method A: Try openssl if available on device (inspect ALL certificates in keybox, pick earliest expiry)
 if command -v openssl >/dev/null 2>&1; then
-    _pem=$(awk '/-----BEGIN CERTIFICATE-----/{p=1} p{print} /-----END CERTIFICATE-----/{exit}' "$KB_FILE")
-    _enddate=$(echo "$_pem" | openssl x509 -enddate -noout 2>/dev/null | cut -d= -f2)
-    if [ -n "$_enddate" ]; then
-        _parsed=$(awk -v s="$_enddate" '
+    _enddates=$(
+        awk '{ gsub(/\r/, ""); gsub(/-----BEGIN CERTIFICATE-----/, "\n&\n"); gsub(/-----END CERTIFICATE-----/, "\n&\n"); print }' "$KB_FILE" 2>/dev/null | \
+        {
+            _in=0; _cur=""
+            while IFS= read -r _ln; do
+                case "$_ln" in
+                    *-----BEGIN\ CERTIFICATE-----*) _in=1; _cur="$_ln" ;;
+                    *-----END\ CERTIFICATE-----*)
+                        if [ "$_in" = "1" ]; then
+                            printf '%s\n%s\n' "$_cur" "$_ln" | openssl x509 -enddate -noout 2>/dev/null
+                        fi
+                        _in=0; _cur="" ;;
+                    *) [ "$_in" = "1" ] && _cur="${_cur}
+${_ln}" ;;
+                esac
+            done
+        } | sed -n 's/^notAfter=//p'
+    )
+    if [ -n "$_enddates" ]; then
+        _parsed=$(printf '%s\n' "$_enddates" | awk '
             BEGIN {
                 M["Jan"]=1; M["Feb"]=2; M["Mar"]=3; M["Apr"]=4; M["May"]=5; M["Jun"]=6;
                 M["Jul"]=7; M["Aug"]=8; M["Sep"]=9; M["Oct"]=10; M["Nov"]=11; M["Dec"]=12;
-                n = split(s, p, /[[:space:]]+/);
-                if (n < 4 || !(p[1] in M)) exit 1;
+                has_min = 0; min_sec = 0; min_iso = "";
+            }
+            NF {
+                n = split($0, p, /[[:space:]]+/);
+                if (n < 4 || !(p[1] in M)) next;
                 m = M[p[1]]; d = p[2] + 0; y = p[4] + 0;
                 split(p[3], t, ":"); hh = t[1] + 0; mm = t[2] + 0; ss = t[3] + 0;
                 y2 = y - (m <= 2 ? 1 : 0);
@@ -95,7 +118,14 @@ if command -v openssl >/dev/null 2>&1; then
                 doy = int((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1;
                 doe = yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy;
                 days = era * 146097 + doe - 719468;
-                printf "%.0f %04d-%02d-%02d\n", days * 86400 + hh * 3600 + mm * 60 + ss, y, m, d;
+                sec = days * 86400 + hh * 3600 + mm * 60 + ss;
+                iso = sprintf("%04d-%02d-%02d", y, m, d);
+                if (!has_min || sec < min_sec) {
+                    has_min = 1; min_sec = sec; min_iso = iso;
+                }
+            }
+            END {
+                if (has_min) printf "%.0f %s\n", min_sec, min_iso;
             }
         ' 2>/dev/null)
         _exp_sec=${_parsed%% *}
@@ -118,6 +148,10 @@ if [ -z "$DAYS_LEFT" ] && command -v st_get >/dev/null 2>&1; then
     DAYS_LEFT=$(st_get keybox_days_left 2>/dev/null)
     EXP_DATE=$(st_get keybox_expiry 2>/dev/null)
 fi
+
+case "${DAYS_LEFT#-}" in
+    ''|*[!0-9]*) DAYS_LEFT="" ;;
+esac
 
 # 3. Formulate Clean Status Description
 if [ -n "$DAYS_LEFT" ]; then

@@ -111,7 +111,7 @@ fi
 HAS_BACKUP=false
 [ -s "${AS_DIR:-$CONFIG_DIR/nobi}/keybox_backup.xml" ] && HAS_BACKUP=true
 
-# 6. Active conflicting modules (excluding disabled ones)
+# 6. Active conflicting modules & Bootloop Guard state
 CONFLICTS=0
 for c in tricky_store_v2 TrickyStore tee_simulator TEESimulator TEESimulator-RS teesim \
          safetynet-fix Universal_SafetyNet_Fix MagiskHidePropsConf TA_utl tricky_addon \
@@ -121,11 +121,32 @@ for c in tricky_store_v2 TrickyStore tee_simulator TEESimulator TEESimulator-RS 
     [ -d "/data/adb/modules/$c" ] && [ ! -f "/data/adb/modules/$c/disable" ] && CONFLICTS=$((CONFLICTS + 1))
 done
 
+_bg_dir="${AS_DIR:-$CONFIG_DIR/nobi}"
+GUARD_STREAK=0
+AUTO_DISABLED=false
+LAST_CRASH_STAGE=""
+LAST_CRASH_CAUSE=""
+CRASH_COUNT=0
+if [ -f "$_bg_dir/boot_guard" ]; then
+    _gs=$(sed -n 's/^streak=//p' "$_bg_dir/boot_guard" 2>/dev/null | head -1 | tr -cd '0-9')
+    [ -n "$_gs" ] && GUARD_STREAK="$_gs"
+    [ "$(sed -n 's/^auto_disabled=//p' "$_bg_dir/boot_guard" 2>/dev/null | head -1)" = "1" ] && AUTO_DISABLED=true
+fi
+if command -v st_get >/dev/null 2>&1; then
+    LAST_CRASH_STAGE=$(st_get last_crash_stage 2>/dev/null)
+    LAST_CRASH_CAUSE=$(st_get last_crash_cause 2>/dev/null)
+fi
+if [ -d "$_bg_dir/crash_reports" ]; then
+    CRASH_COUNT=$(ls -1 "$_bg_dir/crash_reports"/crash_*.log 2>/dev/null | wc -l | tr -d ' ')
+    case "$CRASH_COUNT" in ''|*[!0-9]*) CRASH_COUNT=0 ;; esac
+fi
+
 _esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 
-printf '{"selinux":"%s","boot_verified":"%s","boot_locked":"%s","vbmeta_digest_ok":%s,"keystore_proc":"%s","keystore2_pid":"%s","keystore2_injected":%s,"tee_alive":%s,"aswatcher_alive":%s,"ptrace_scope":"%s","pif_patched":%s,"patch_sync":%s,"patch_txt":"%s","patch_pif":"%s","keybox_valid":%s,"keybox_revoked":%s,"keybox_revoked_reason":"%s","keybox_expired":%s,"keybox_crl_checked":%s,"has_backup_keybox":%s,"conflicts":%d}\n' \
+printf '{"selinux":"%s","boot_verified":"%s","boot_locked":"%s","vbmeta_digest_ok":%s,"keystore_proc":"%s","keystore2_pid":"%s","keystore2_injected":%s,"tee_alive":%s,"aswatcher_alive":%s,"ptrace_scope":"%s","pif_patched":%s,"patch_sync":%s,"patch_txt":"%s","patch_pif":"%s","keybox_valid":%s,"keybox_revoked":%s,"keybox_revoked_reason":"%s","keybox_expired":%s,"keybox_crl_checked":%s,"has_backup_keybox":%s,"conflicts":%d,"guard_streak":%d,"auto_disabled":%s,"last_crash_stage":"%s","last_crash_cause":"%s","crash_count":%d}\n' \
     "$(_esc "$SE")" "$(_esc "$BOOT_VERIFIED")" "$(_esc "$BOOT_LOCKED")" "$DIGEST_OK" \
     "$(_esc "$KS_PROC")" "$(_esc "$KP")" "$KS_INJECTED" "$TEE_ALIVE" "$ASW_ALIVE" \
     "$(_esc "$PTRACE")" "$PIF_PATCHED" "$PATCH_SYNC" \
     "$(_esc "$SP_TXT")" "$(_esc "$SP_PIF")" \
-    "$KB_VALID" "$KB_REVOKED" "$(_esc "$KB_REV_REASON")" "$KB_EXPIRED" "$KB_CRL_CHECKED" "$HAS_BACKUP" "$CONFLICTS"
+    "$KB_VALID" "$KB_REVOKED" "$(_esc "$KB_REV_REASON")" "$KB_EXPIRED" "$KB_CRL_CHECKED" "$HAS_BACKUP" "$CONFLICTS" \
+    "$GUARD_STREAK" "$AUTO_DISABLED" "$(_esc "$LAST_CRASH_STAGE")" "$(_esc "$LAST_CRASH_CAUSE")" "$CRASH_COUNT"

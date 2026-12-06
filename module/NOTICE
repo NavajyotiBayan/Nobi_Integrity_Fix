@@ -5,25 +5,65 @@ Nobi_Integrity_Fix is licensed under the GNU General Public License v3.0
 (see the LICENSE file distributed alongside this NOTICE file).
 
 In accordance with Sections 4, 5, and 6 of the GNU General Public License v3.0,
-this document identifies all third-party components, upstream source
-repositories, binary modifications, and corresponding source availability.
+this document identifies all upstream/third-party repositories, inherited and
+modified code, binary modifications, and corresponding source availability.
+
+Project Note (Hobby / Personal-Use Build):
+  Nobi_Integrity_Fix is an independent hobby project built for personal use by
+  experimenting and vibecoding with AI — mainly to package upstream core engines
+  inside a modern WebUI alongside convenience/safety tools. Use it if you like
+  the UI and features; if you prefer builds maintained directly by more
+  experienced Android root developers, please use the trusted upstream projects
+  credited below instead.
 
 
-1. Corresponding Source Code Offer (GPL-3.0 Section 6)
--------------------------------------------------------
-All shell scripts, WebUI files, profile configs, and build/verification scripts
-originated for Nobi_Integrity_Fix are available in source form at:
+1. Corresponding Source Code Offer & Original Extensions (GPL-3.0 Section 6)
+----------------------------------------------------------------------------
+Full source code for Nobi_Integrity_Fix — including original components
+(rebuilt 5-tab WebUI in module/webroot/, Doctor health/auto-fix in
+doctor.sh / doctor_fix.sh, Bootloop Guard & early crash forensics in
+boot_guard.sh, pure-POSIX aswatcher.sh, Google CRL verification in
+keybox_crl.sh, keybox_fetch.sh extensions, controller scripts, profile catalog,
+build.py, and verify.py) as well as all modified GPL-3.0 upstream scripts — is
+available at:
   https://github.com/NavajyotiBayan/Nobi_Integrity_Fix
 
-For prebuilt upstream binaries included in the module archive (listed in Section 5),
-upstream corresponding source code is published at the respective upstream
-repositories below, and any modifications applied for Nobi_Integrity_Fix are
-documented in Sections 2 and 3. If any upstream source link becomes unavailable,
-a written request may be submitted via the repository issue tracker or maintainer
-contact on GitHub to receive the corresponding source and patch details.
+For prebuilt upstream binaries included in the module archive (listed in
+Section 6), upstream corresponding source code is published at the respective
+upstream repositories below, and modifications applied for Nobi_Integrity_Fix
+are documented in Sections 2, 3, and 4. If any upstream source link becomes
+unavailable, a written request may be submitted via the repository issue
+tracker on GitHub to receive the corresponding source and patch details.
 
 
-2. TEESimulator-RS / TEESimulator / TrickyStore Components (GPL-3.0)
+2. Evokerr/AlwaysStrong Core Architecture & Module Scripts (GPL-3.0)
+--------------------------------------------------------------------
+Upstream repository:
+  - Evokerr/AlwaysStrong (GPL-3.0, by @evokerr):
+    https://gitlab.com/Evokerr/AlwaysStrong
+
+Inherited / adapted module components from AlwaysStrong:
+  - Dual-engine coexistence design (`tee_classes.dex` alongside
+    `/data/adb/modules/tricky_store`-patched PlayIntegrityFork)
+  - module/daemon, module/sepolicy.rule, module/pif_fallback_1.prop
+  - Inherited and modified GPL-3.0 module shell scripts:
+    module/as_store.sh, module/attest.sh, module/beta_pif.sh,
+    module/build_target_txt.sh, module/collect_logs.sh, module/common_func.sh,
+    module/conflict_scan.sh, module/denylist.sh, module/engine.sh,
+    module/import_pif.sh, module/logcat_cleanup.sh, module/patch_resolve.sh,
+    module/pif_native_fetch.sh, module/post-fs-data.sh, module/reapply_spoof.sh,
+    module/reset_defaults.sh, module/rom_spoof_block.sh, module/service.sh,
+    module/sync_patch.sh, module/uninstall.sh
+
+Modification disclosure (GPL-3.0 Section 5):
+  - Migrated runtime storage from `alwaysstrong/` to `tricky_store/nobi/`,
+    removed Rust prebuilt `asfetch` / `aswatcher` binaries in favor of pure
+    POSIX shell helpers, added Google CRL checks & backup keybox rotation,
+    rebuilt WebUI + Doctor + Bootloop Guard (`boot_guard.sh`), and customized
+    installer (`customize.sh`), action (`action.sh`), and status reporting.
+
+
+3. TEESimulator-RS / TEESimulator / TrickyStore Components (GPL-3.0)
 --------------------------------------------------------------------
 Packaged binaries:
   - module/tee_classes.dex
@@ -33,9 +73,10 @@ Packaged binaries:
   - module/lib/x86_64/{libTEESimulator.so,libinject.so,libsupervisor.so}
 
 Modification disclosure:
-  - module/daemon is modified to load `tee_classes.dex` instead of `classes.dex`
-    so TEESimulator-RS and PlayIntegrityFork can coexist inside
-    /data/adb/modules/tricky_store without DEX filename collision.
+  - module/daemon loads `tee_classes.dex` instead of `classes.dex` so
+    TEESimulator-RS and PlayIntegrityFork coexist inside
+    /data/adb/modules/tricky_store without DEX filename collision (pattern
+    adopted from Evokerr/AlwaysStrong).
 
 Upstream repositories:
   - Enginex0/TEESimulator-RS (GPL-3.0): https://github.com/Enginex0/TEESimulator-RS
@@ -53,7 +94,7 @@ Preserved upstream NOTICE from TEESimulator / TEESimulator-RS:
        (https://spdx.org/licenses/Linux-syscall-note.html)
 
 
-3. PlayIntegrityFork / PlayIntegrityFix Components (GPL-3.0)
+4. PlayIntegrityFork / PlayIntegrityFix Components (GPL-3.0)
 ------------------------------------------------------------
 Upstream repository:
   - osm0sis/PlayIntegrityFork (GPL-3.0, by osm0sis & chiteroman):
@@ -78,7 +119,7 @@ Modification disclosure (GPL-3.0 Section 5(a) & Section 6):
     single `/data/adb/modules/tricky_store` directory.
 
 
-4. Magisk Installer & Fingerprint Metadata
+5. Magisk Installer & Fingerprint Metadata
 ------------------------------------------
   - module/META-INF/com/google/android/update-binary & updater-script:
     Magisk module installer bootstrap from https://github.com/topjohnwu/Magisk (GPL-3.0).
@@ -87,7 +128,7 @@ Modification disclosure (GPL-3.0 Section 5(a) & Section 6):
     https://github.com/Vagelis1608/get_the_canary_miner.
 
 
-5. Prebuilt Binary SHA-256 Checksums (v1.0.0)
+6. Prebuilt Binary SHA-256 Checksums (v1.0.1)
 ---------------------------------------------
   83c5ca09d9e86d49597a20f12832924500007e10e7c853b41b7ff63ec0070fcc  classes.dex
   42325e4f41e692236661e43c5e869b1ff0cffe8ce0d57ad12d54c19e2a538d2e  tee_classes.dex
@@ -99,7 +140,7 @@ Modification disclosure (GPL-3.0 Section 5(a) & Section 6):
   def773faad2adf100da7041ce588c57d76115a589c7a270324b6c5494f282285  lib/arm64-v8a/libTEESimulator.so
   f9aa5845a3e29fc938a4961749e71bf64cc48b9b6f6c218cdc2217a8e0618374  lib/armeabi-v7a/libinject.so
   e44bd456ca710b1e3045ac35413c783c7ba7b14936dbb0425801c446e9ff712b  lib/armeabi-v7a/libsupervisor.so
-  dbfdfce6ac718f3a28872a64e3d0ce4baae92db16b77f88952a6ffa6e609002  lib/armeabi-v7a/libTEESimulator.so
+  dbfdfce6ac4718f3a28872a64e3d0ce4baae92db16b77f88952a6ffa6e609002  lib/armeabi-v7a/libTEESimulator.so
   b8b28856420a336c096653c80e6651b9f11f4e4043665c810c10e959c1c0b68d  lib/x86/libinject.so
   d792db2859c70195259ddb12eb8db8b11b25af6f45998989825427eacae91835  lib/x86/libsupervisor.so
   38d279f45b9302e2d3d065f990aee8c7db487a09f3478f508800c4443a4ca939  lib/x86/libTEESimulator.so

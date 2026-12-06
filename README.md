@@ -6,7 +6,7 @@
 
 **Hardware-grade Play Integrity suite pairing `TEESimulator-RS`, `PlayIntegrityFork`, Google CRL checks, and an offline-first WebUI.**
 
-[![Version](https://img.shields.io/badge/Version-v1.0.0-146c2e?style=for-the-badge)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases)
+[![Version](https://img.shields.io/badge/Version-v1.0.1-146c2e?style=for-the-badge)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases)
 [![Android](https://img.shields.io/badge/Android-10%20%E2%80%93%2017%20(API%2029%2B)-0b57d0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix)
 [![Root](https://img.shields.io/badge/Root-KernelSU%20%7C%20APatch%20%7C%20Magisk-394457?style=for-the-badge)](#root-managers--zygisk-support)
 [![License](https://img.shields.io/badge/License-GPL--3.0-282a2f?style=for-the-badge)](LICENSE)
@@ -36,7 +36,10 @@
 
 ## Overview
 
-`Nobi_Integrity_Fix` (`id=tricky_store`) unifies hardware keystore attestation and Zygisk property spoofing into a single zero-conflict module:
+`Nobi_Integrity_Fix` (`id=tricky_store`) is a GPL-3.0 downstream build derived from [`Evokerr/AlwaysStrong`](https://gitlab.com/Evokerr/AlwaysStrong), unifying [`TEESimulator-RS`](https://github.com/Enginex0/TEESimulator-RS) and [`PlayIntegrityFork`](https://github.com/osm0sis/PlayIntegrityFork) inside `/data/adb/modules/tricky_store` while extending it with a rebuilt offline 5-tab WebUI, 6-point Pipeline Doctor & Auto-Fix, Google CRL verification, Bootloop Guard & crash forensics (`v1.0.1`), and a pure-POSIX watcher:
+
+> [!NOTE]
+> **Hobby & Personal-Use Notice:** This is an independent hobby project built for personal use by experimenting and vibecoding with AI — mainly to wrap proven upstream Play Integrity components in a clean, modern WebUI with extra convenience and safety checks (`Doctor`, `Bootloop Guard`, `CRL` check). If you enjoy the look and workflow, feel free to use it and share feedback. If you prefer builds maintained directly by more experienced, veteran Android root developers, there are trusted upstream modules in the community (`TEESimulator-RS`, `PlayIntegrityFork`, `TrickyStore`, `AlwaysStrong`) that you are always welcome to use instead.
 
 - **Hardware Keystore Interception (`TEESimulator-RS`)**: Injects into `keystore2` to supply hardware-backed certificate chains (`keybox.xml`), patched bootloader/verified-boot state (`green` / `locked` / `vbmeta`), and synchronized security patch levels.
 - **Zygisk Build Spoofing (`PlayIntegrityFork`)**: Binary-patched to operate directly from `/data/adb/modules/tricky_store` (no separate PIF folder required), injecting clean Pixel Canary build identities only into targeted Google Play processes.
@@ -95,7 +98,7 @@ Do **not** install these alongside `Nobi_Integrity_Fix` — `customize.sh` and b
 ## Installation Guide
 
 1. **Set up Zygisk**: Install and enable **Zygisk Next**, **ReZygisk**, **NeoZygisk**, or Magisk built-in Zygisk (see [Zygisk Support](#root-managers--zygisk-support)).
-2. **Download**: Grab the latest `Nobi_Integrity_Fix-v1.0.0.zip` from [**Releases**](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases).
+2. **Download**: Grab the latest `Nobi_Integrity_Fix-v1.0.1.zip` from [**Releases**](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases).
 3. **Flash in Manager**: Open your Root Manager → **Modules** → **Install from storage** → select the `.zip`. *(Conflicting modules are disabled automatically; your existing `/data/adb/tricky_store/keybox.xml` and `custom.pif.prop` are preserved on upgrades.)*
 4. **Reboot**: Restart your device so `post-fs-data.sh`, `service.sh`, and `TEESimulator-RS` initialize cleanly.
 5. **Open WebUI or Run Action**:
@@ -204,7 +207,7 @@ Prerequisites: Python `3.10+` and POSIX `sh`.
 # 1. Check POSIX shell syntax across all module scripts
 for f in module/*.sh module/daemon; do sh -n "$f"; done
 
-# 2. Build deterministic flashable archive (out/Nobi_Integrity_Fix-v1.0.0.zip)
+# 2. Build deterministic flashable archive (out/Nobi_Integrity_Fix-v1.0.1.zip)
 python3 build.py
 
 # 3. Verify archive CRC, POSIX modes, LF endings, and installer completeness
@@ -223,6 +226,13 @@ python3 verify.py
 | **`keystore2` shows `NOT HOOKED` in Doctor** | • Kernel `ptrace_scope` or another TrickyStore/TEESimulator module interfered → tap **Restart TEE** in Doctor or remove any competing TEE/TrickyStore modules. |
 | **Fails everything on Magisk** | • **Enforce DenyList** is ON with GMS/Play Store listed under Built-in Zygisk → turn **Enforce DenyList OFF** (use Shamiko or Zygisk Next). |
 | **GMS shows old verdict after fix** | • DroidGuard cached the previous token → tap **Flush GMS** (deep cache wipe) or **Verify Play Integrity** on the Home tab. |
+| **Bootloop or hang during boot** | • **Bootloop Guard** (`bootloop_guard=1`) automatically disables the module after **2 consecutive incomplete boots** (`touch $MODPATH/disable`) and mirrors a redacted crash report to `/sdcard/Download/Nobi_Crash_Report_*.txt`.<br>• Look at `Last Stage` & `Probable Cause` inside the report and attach it to a [Bug / Bootloop Report](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/issues/new?template=bug_report.yml). |
+
+### How to Submit Error or Crash Logs
+
+1. **Device boots normally:** Tap **Export Logs** in the WebUI Home quick strip (or run `su -c sh /data/adb/modules/tricky_store/action.sh logs`) to generate `/sdcard/Nobi_Integrity_Fix-log-<timestamp>.txt`.
+2. **Recovered from a bootloop (module auto-disabled):** Open your Files app → **Downloads** → attach `/sdcard/Download/Nobi_Crash_Report_*.txt` directly (or grab `/data/adb/tricky_store/nobi/crash_reports/` and `boot_trace.prev.log` from TWRP/ADB).
+3. Open a [**Bug / Bootloop Report**](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/issues/new?template=bug_report.yml) and attach the `.txt` file. *(All exports redact tokens, API keys, and URL secrets automatically; never attach `keybox.xml`.)*
 
 ---
 
@@ -230,8 +240,9 @@ python3 verify.py
 
 Licensed under the [**GNU General Public License v3.0 (GPL-3.0)**](LICENSE). Third-party attributions, component licenses, SHA-256 binary checksums, and modification disclosures are included in [`NOTICE`](NOTICE) (and packaged inside the flashable module archive). See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for development and responsible disclosure guidelines.
 
-### Upstream Repositories & Binary Provenance (GPL-3.0 §6)
+### Upstream Repositories & Binary Provenance (GPL-3.0 §5–6)
 
+- **[Evokerr/AlwaysStrong](https://gitlab.com/Evokerr/AlwaysStrong)** (GPL-3.0, by `@evokerr`) — upstream downstream-packaging architecture (`tee_classes.dex` DEX coexistence + `/data/adb/modules/tricky_store` path-patched PIF layout) and inherited/adapted GPL-3.0 module shell scripts (`as_store.sh`, `attest.sh`, `beta_pif.sh`, `build_target_txt.sh`, `collect_logs.sh`, `common_func.sh`, `conflict_scan.sh`, `daemon`, `denylist.sh`, `engine.sh`, `import_pif.sh`, `logcat_cleanup.sh`, `patch_resolve.sh`, `pif_native_fetch.sh`, `post-fs-data.sh`, `reapply_spoof.sh`, `reset_defaults.sh`, `rom_spoof_block.sh`, `sepolicy.rule`, `service.sh`, `sync_patch.sh`, `uninstall.sh`). Modified for `Nobi_Integrity_Fix` with pure-POSIX watcher/fetch paths, `nobi/` state layout, Google CRL & backup rotation, rebuilt 5-tab WebUI, Pipeline Doctor, and Bootloop Guard.
 - **[Enginex0/TEESimulator-RS](https://github.com/Enginex0/TEESimulator-RS)** (GPL-3.0) & **[JingMatrix/TEESimulator](https://github.com/JingMatrix/TEESimulator)** (GPL-3.0) — upstream source for `tee_classes.dex`, `libTEESimulator.so`, `libcertgen.so`, `libinject.so`, and `libsupervisor.so` (incorporating **[5ec1cff/TrickyStore](https://github.com/5ec1cff/TrickyStore)**, AOSP Apache-2.0, `JingMatrix/LSPlt` LGPL-3.0, and Linux kernel UAPI `binder.h`). `module/daemon` invokes `tee_classes.dex` for DEX coexistence.
 - **[osm0sis/PlayIntegrityFork](https://github.com/osm0sis/PlayIntegrityFork)** (GPL-3.0, by `osm0sis` & `chiteroman`) — upstream source for `classes.dex`, `zygisk/arm64-v8a.so`, `zygisk/armeabi-v7a.so`, `autopif4.sh`, `migrate.sh`, `app_replace_list.txt`, and adapted setup/spoof helpers. **Modification notice**: `zygisk/*.so` carries an in-place module path patch (`/data/adb/modules/playintegrityfix` → `/data/adb/modules/tricky_store/////`) so all assets reside cleanly under `/data/adb/modules/tricky_store`.
 - **[topjohnwu/Magisk](https://github.com/topjohnwu/Magisk)** (GPL-3.0) — module installer bootstrap (`update-binary`, `updater-script`).

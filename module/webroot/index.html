@@ -10,7 +10,7 @@
   <link rel="stylesheet" type="text/css" href="/internal/insets.css">
   <style>
     /* ==========================================================================
-       Nobi Integrity Fix — Vector-Style Material Design 3 WebUI (v1.0.0)
+       Nobi Integrity Fix — Vector-Style Material Design 3 WebUI (v1.0.1)
        KernelSU Monet (/internal/colors.css) + Edge-to-Edge (/internal/insets.css)
        ========================================================================== */
     :root {
@@ -1064,7 +1064,7 @@
       <div class="brand-col">
         <div class="brand-title">
           <span>Nobi Integrity</span>
-          <span class="pill primary" id="appVersion">v1.0.0</span>
+          <span class="pill primary" id="appVersion">v1.0.1</span>
         </div>
         <div class="brand-sub" id="deviceSubtitle">Loading system telemetry...</div>
       </div>
@@ -1554,6 +1554,14 @@
           </div>
           <label class="m3-switch rpl-host"><input type="checkbox" id="swStatusInd"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
         </div>
+
+        <div class="switch-row">
+          <div>
+            <div class="switch-label">Bootloop Protection</div>
+            <div class="switch-desc">Auto-disable after 2 failed boots &amp; save crash logs</div>
+          </div>
+          <label class="m3-switch rpl-host"><input type="checkbox" id="swBootloopGuard"><span class="m3-switch-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span></label>
+        </div>
       </div>
 
       <div class="card">
@@ -1603,7 +1611,7 @@
       <div class="card">
         <div class="card-head" style="margin-bottom:6px;">
           <div>
-            <h3 class="card-title">Nobi Integrity Fix · v1.0.0</h3>
+            <h3 class="card-title">Nobi Integrity Fix · v1.0.1</h3>
             <p class="card-sub">Maintained by NavajyotiBayan · GPL-3.0</p>
           </div>
           <span class="pill ok">Open Source</span>
@@ -1623,10 +1631,12 @@
       <div class="chip-strip">
         <button class="chip log-src active rpl-host" data-logsrc="live" type="button">Live</button>
         <button class="chip log-src rpl-host" data-logsrc="boot" type="button">Boot</button>
+        <button class="chip log-src rpl-host" data-logsrc="crash" type="button">Crash</button>
         <button class="chip log-src rpl-host" data-logsrc="autopif" type="button">Fetch</button>
         <button class="chip log-src rpl-host" data-logsrc="cleanup" type="button">Scrub</button>
       </div>
       <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
+        <a href="https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/issues/new?template=bug_report.yml" target="_blank" rel="noreferrer" class="chip rpl-host" style="height:30px;padding:0 10px;text-decoration:none;display:inline-flex;align-items:center;">Bug ↗</a>
         <button type="button" id="btnClearConsole" class="chip rpl-host" style="height:30px;padding:0 10px;">Clear</button>
         <button type="button" id="btnCloseConsole" class="icon-btn rpl-host" style="width:32px;height:32px;" aria-label="Close">✕</button>
       </div>

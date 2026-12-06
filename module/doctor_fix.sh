@@ -143,6 +143,16 @@ fix_crl() {
     return 1
 }
 
+fix_clear_guard() {
+    [ -f "$MODPATH/boot_guard.sh" ] || { echo "ERR: boot_guard.sh missing"; return 1; }
+    MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" sh "$MODPATH/boot_guard.sh" clear >/dev/null 2>&1 || {
+        echo "ERR: failed to clear boot guard"
+        return 1
+    }
+    echo "OK: cleared boot crash notice"
+    return 0
+}
+
 case "${1:-}" in
     patch)       fix_patch ;;
     tee)         fix_tee ;;
@@ -152,8 +162,9 @@ case "${1:-}" in
     keybox_sync) fix_keybox sync_first ;;
     crl)         fix_crl ;;
     conflicts)   fix_conflicts ;;
+    clear_guard) fix_clear_guard ;;
     *)
-        echo "Usage: doctor_fix.sh {patch|tee|aswatcher|boot|vbmeta|keybox|crl|conflicts}"
+        echo "Usage: doctor_fix.sh {patch|tee|aswatcher|boot|vbmeta|keybox|crl|conflicts|clear_guard}"
         exit 1
         ;;
 esac

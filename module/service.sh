@@ -17,11 +17,22 @@ unset ASH_STANDALONE
 mkdir -p "$AS_LOGS" 2>/dev/null
 
 # --- Play Integrity engine adapter ---
-# Which prop file the zygisk reads, and what its spoof flags are called, is all
-# that differs between the two builds. engine.sh owns it; everything below is
-# identical in both.
+# engine.sh encapsulates prop paths and spoof flags cleanly away from service.sh.
 CONFIG_DIR="${CONFIG_DIR:-/data/adb/tricky_store}"
 AS_CFG_ROOT="${AS_CFG_ROOT:-$CONFIG_DIR}"
+
+if [ -f "$MODDIR/boot_guard.sh" ]; then
+    . "$MODDIR/boot_guard.sh"
+    if bg_is_tripped; then
+        bg_log "service.sh skipped (Bootloop Guard auto-disabled module)"
+        {
+            while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done
+            bg_mirror_sdcard >/dev/null 2>&1 || :
+        } &
+        exit 0
+    fi
+    bg_stage "[07] service_start"
+fi
 
 if [ -f "$MODDIR/engine.sh" ]; then
     . "$MODDIR/engine.sh"
@@ -132,9 +143,7 @@ done
 # toggle (reported on LineageOS — the fast-charging switch disappears). The
 # "lineage" in the prop name is a PI tell, but PI doesn't read init.svc.*, so
 # dropping it costs the user a real feature for no integrity gain. Preserve by
-# default; only delete when the user opts into aggressive marker hiding. See
-# issue #7.
-#   Opt-in:  hide_rom_markers=1 in nobi/config
+# Opt-in only: hide_rom_markers=1 in nobi/config.
 as_on hide_rom_markers && \
     resetprop --delete init.svc.vendor.lineage_health 2>/dev/null
 
@@ -158,6 +167,7 @@ as_on hide_rom_markers && \
 # disable-known-conflicts pass at every boot so a fresh install of e.g.
 # playintegrityfix doesn't silently break our hooks.
 if [ -s "$MODDIR/conflict_scan.sh" ]; then
+    command -v bg_stage >/dev/null 2>&1 && bg_stage "[08] conflict_scan"
     MODPATH="$MODDIR" sh "$MODDIR/conflict_scan.sh" >/dev/null 2>&1
     n=$?
     [ "$n" -gt 0 ] && log -t "Nobi_Integrity_Fix" "disabled $n conflicting module(s) at boot"
@@ -165,6 +175,7 @@ fi
 
 # --- Wait for boot, then start TEE simulator ---
 while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done
+command -v bg_stage >/dev/null 2>&1 && bg_stage "[09] boot_completed_props"
 
 # Kill stale TEE / aswatcher processes from a previous service run.
 for proc in supervisor daemon; do
@@ -175,8 +186,19 @@ done
 for pid in $(pidof TEESimulator 2>/dev/null); do kill -9 "$pid" 2>/dev/null; done
 
 # Start the attestation daemon if it isn't alive yet.
+command -v bg_stage >/dev/null 2>&1 && bg_stage "[10] attest_start"
 if ! attest_alive 2>/dev/null; then
     attest_start
+fi
+
+# Confirm device settled safely (~20s after boot_completed + TEE start) before clearing boot_guard
+if command -v bg_mark_settled >/dev/null 2>&1; then
+    {
+        sleep 20
+        if ! bg_is_tripped; then
+            bg_mark_settled
+        fi
+    } &
 fi
 
 # --- aswatcher shell daemon (target.txt + conflict monitor) ---
@@ -195,9 +217,9 @@ if [ -f "$MODDIR/aswatcher.sh" ]; then
 fi
 
 # --- Anti-detection hardening ---
-# Runs after the TEE/aswatcher daemons are up.
+# Runs after TEE, aswatcher, and Bootloop Guard settle checks complete.
 {
-    sleep 8   # let supervisor/daemon/aswatcher.sh come up first
+    sleep 25  # let bg_mark_settled (~20s) preserve any boot-time crash traces first
 
     # Suppress our log tags + scrub ANR/tombstone traces (self-daemonizes).
     if as_on logcat_cleanup && [ -f "$MODDIR/logcat_cleanup.sh" ]; then
@@ -269,11 +291,19 @@ fi
 {
     _wd_wait=120
     _wd_ok=0
+    _wd_crash_n=0
+    _wd_reported=0
     while true; do
         sleep "$_wd_wait"
         _wd_restarted=0
         if ! attest_alive; then
             log -t "Nobi_Integrity_Fix" "attestation daemon died, restarting..."
+            _wd_crash_n=$((_wd_crash_n + 1))
+            if [ "$_wd_crash_n" -ge 3 ] && [ "$_wd_reported" = "0" ] && command -v bg_collect_crash >/dev/null 2>&1; then
+                bg_collect_crash "daemon_watchdog" "$_wd_crash_n" >/dev/null 2>&1
+                bg_mirror_sdcard >/dev/null 2>&1 || :
+                _wd_reported=1
+            fi
             for pid in $(pidof supervisor 2>/dev/null); do kill -9 "$pid" 2>/dev/null; done
             attest_start
             _wd_restarted=1
@@ -313,12 +343,8 @@ fi
 # so a reinstall re-bootstraps but a reboot doesn't.
 if [ ! -f "$MODDIR/.bootstrapped" ]; then
 {
-    # Right as the device comes up — no long pre-wait. Only a short settle so
-    # GMS has started, then a brief network probe (cap ~12s) and go: action.sh
-    # has a guaranteed local-fingerprint fallback, so it reaches STRONG even
-    # before the network is ready, and the hourly loop later refreshes to a
-    # freshly fetched fingerprint. (Lite's standalone-PIF timing is handled by
-    # the separate every-boot re-sync below, so no extra wait is needed here.)
+    # Wait briefly for GMS startup and network readiness before first-boot Action;
+    # bundled fallback profiles keep STRONG working even while offline.
     sleep 5
     j=0
     until ip route get 1.1.1.1 >/dev/null 2>&1 || ping -c1 -W2 1.1.1.1 >/dev/null 2>&1; do

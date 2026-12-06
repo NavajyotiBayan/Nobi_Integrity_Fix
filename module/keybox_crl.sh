@@ -346,12 +346,15 @@ rotate_backup() {
         fi
     fi
     check_crl "$BACKUP_KB" >/dev/null 2>&1
-    [ "$?" = "10" ] && { echo "ERR: backup keybox is also revoked"; return 1; }
+    _b_crl_rc=$?
+    [ "$_b_crl_rc" = "10" ] && { echo "ERR: backup keybox is also revoked"; return 1; }
 
     cp -f "$BACKUP_KB" "$TARGET_KB.tmp.$$" 2>/dev/null && mv -f "$TARGET_KB.tmp.$$" "$TARGET_KB" || { rm -f "$TARGET_KB.tmp.$$"; return 1; }
     chmod 600 "$TARGET_KB"
+    _rot_chk=""
+    [ "$_b_crl_rc" = "0" ] && _rot_chk=$(date +%s 2>/dev/null || echo 1)
     if command -v st_set_multi >/dev/null 2>&1; then
-        st_set_multi keybox_revoked 0 keybox_revoked_reason "" keybox_revoked_serial "" keybox_crl_checked "" keybox_name "Backup Keybox" keybox_days_left "" keybox_expiry "" keybox_serials ""
+        st_set_multi keybox_revoked 0 keybox_revoked_reason "" keybox_revoked_serial "" keybox_crl_checked "$_rot_chk" keybox_name "Backup Keybox" keybox_days_left "" keybox_expiry "" keybox_serials ""
     fi
     command -v as_killpi >/dev/null 2>&1 && as_killpi
     if [ -f "$MODPATH/attest.sh" ]; then

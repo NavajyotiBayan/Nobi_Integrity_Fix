@@ -46,8 +46,8 @@ fi
 
 # --- find the dotted patch (YYYY-MM-DD) from a pif file -------------------
 # The engine's ACTIVE pif lives in the module dir ($MODPATH): engine_install_pif
-# writes custom.pif.prop (Fork) / pif.prop (inject-s) there for every source —
-# auto-fetch, beta pick and Import alike. The $CONFIG_DIR copies are secondary:
+# writes custom.pif.prop there for every source — auto-fetch, beta pick and
+# Import alike. The $CONFIG_DIR copies are secondary:
 # $CONFIG_DIR/pif.prop is only the last *auto-fetch* written by pif_native_fetch,
 # so after an Import / beta pick it is STALE (a different device + patch) and must
 # NOT win, or the attested patch (and the RS /data/adb/pif.prop below) would come

@@ -2,7 +2,7 @@
 # Nobi_Integrity_Fix — beta_pif.sh
 # Browse and fetch the public Pixel beta fingerprints (the canary-miner repo),
 # and hand a chosen one to import_pif.sh. All networking stays in shell
-# (asfetch -> busybox wget -> curl -> wget), like keybox_fetch / status_fetch.
+# (busybox wget -> curl -> wget), like keybox_fetch / status_fetch.
 # The WebUI calls:
 #   sh beta_pif.sh list        -> one device codename per line (e.g. "oriole")
 #   sh beta_pif.sh get <code>  -> download <code>.pif.prop and import it; prints

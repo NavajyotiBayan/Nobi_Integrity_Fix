@@ -1,19 +1,10 @@
 #!/system/bin/sh
-# Nobi_Integrity_Fix — native fingerprint fallback.
+# Nobi_Integrity_Fix — native Pixel Canary fingerprint fetcher.
 #
-# PlayIntegrityFork's autopif4.sh crawls Google's Pixel build servers with
-# busybox `wget`, whose built-in TLS stalls mid-stream on some devices/CDNs —
-# so on those devices autopif4 silently fails and no fresh fingerprint lands.
-# We drive the fetch with our statically-linked rustls fetcher (asfetch), which
-# speaks TLS 1.2/1.3 correctly everywhere (curl / busybox wget only if absent),
-# AND take the minimal-endpoint path: flash.android.com (browser key, with an
-# embedded fallback) + content-flashstation-pa.googleapis.com (the canary build
-# per product). The old device-list crawl (developer.android.com versions + the
-# factory-image/OTA tables) and the source.android.com patch-bulletin crawl are
-# GONE — they were ~6 page fetches and two brittle HTML-table parses that made a
-# refresh take ~24s and graze the action timeout. Every current Pixel shares one
-# canary build, so a static device list + build query is equivalent and ~8x
-# faster with far fewer failure points.
+# Drives Google's minimal Flash Station endpoint path via curl / busybox wget
+# (`flash.android.com` + `content-flashstation-pa.googleapis.com`) as a fast,
+# low-overhead primary fetcher before falling back to PlayIntegrityFork's
+# autopif4.sh or bundled local Pixel profiles.
 #
 # On success it writes a minimal Pixel Canary pif.prop to $CONFIG_DIR/pif.prop
 # (same file the shipped static fallback in action.sh uses) and exits 0.
@@ -31,13 +22,12 @@ CAP_EXTRA=60
 
 log() { echo "pif_native_fetch: $*"; }
 
-# ---- Resolve the module dir + asfetch binary ----
+# ---- Resolve the module dir + engine adapter ----
 SELF_DIR=$(cd "${0%/*}" 2>/dev/null && pwd)
 [ -z "$SELF_DIR" ] && SELF_DIR=/data/adb/modules/tricky_store
 
-# This fetches the Pixel identity. Where it lands, and under which spoof-flag
-# names, belongs to engine.sh — writing the engine's prop file directly from
-# here would give one build flags the other's zygisk cannot read.
+# Fetch the Pixel identity and hand it off to engine.sh so active prop paths
+# and spoof flags stay consistent with PlayIntegrityFork.
 MODPATH="$SELF_DIR"
 if [ -f "$SELF_DIR/engine.sh" ]; then
     . "$SELF_DIR/engine.sh"
@@ -54,14 +44,9 @@ if [ -z "$BB" ] && ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/
     log "no fetcher available (curl/wget)."; exit 1
 fi
 
-# bounded SECS cmd... — run cmd under a hard wall-clock cap. A fetcher that
-# never returns (asfetch / wget / curl stuck on a dead route, a hung DNS, a
-# TLS stall) used to freeze the whole Action: status_fetch and the first-tap
-# keybox fetch called it with no bound at all, so the screen sat after the last
-# row with no "done" until the user gave up. Every network step now goes through
-# this; the caller falls through to the next engine when the cap trips.
-# toybox timeout (Android 10+) and busybox timeout both take -k; -k SIGKILLs a
-# command that ignores the SIGTERM, which a `sh` waiting on a child would defer.
+# bounded SECS cmd... — run cmd under a hard wall-clock cap so a hung DNS/TLS
+# route can't freeze Action or service startup; callers fall back cleanly when
+# the timeout trips. toybox/busybox `timeout -k` SIGKILLs stalled subprocesses.
 TO=""
 if timeout -k 1 5 true >/dev/null 2>&1; then TO="timeout -k 3"
 elif timeout 5 true >/dev/null 2>&1; then TO="timeout"
@@ -69,29 +54,8 @@ elif [ -n "$BB" ] && "$BB" timeout -k 1 5 true >/dev/null 2>&1; then TO="$BB tim
 elif [ -n "$BB" ] && "$BB" timeout 5 true >/dev/null 2>&1; then TO="$BB timeout"
 fi
 bounded() { _bs="$1"; shift; if [ -n "$TO" ]; then $TO "$_bs" "$@"; else "$@"; fi; }
-# Caps are set for "definitely dead", never for "slow": each downloader's own
-# -T is an IDLE timeout (asfetch, busybox wget, wget) or is paired with a speed
-# floor (curl), so a slow link that keeps delivering bytes is never cut off; the
-# outer cap only backstops a process that is stuck entirely.
 
-# ---- Fast path: asfetch's in-process fetcher --------------------------------
-# `asfetch autopif` does the whole crawl inside its bounded rustls client (real
-# JSON parsing, no busybox grep/tac, no shell subshells), writing pif.prop itself
-# in ~2-5s. This is the primary path; the shell crawl below is the fallback for
-# when the binary is absent/older or the in-process fetch fails. An old asfetch
-# that predates the subcommand just treats "autopif" as a URL and exits non-zero,
-# so this stays safe on a stale binary.
-#
-# It writes the identity with inject-s's spoof-flag names baked in, so it is
-# aimed at a scratch dir and those lines are stripped — the engine adapter
-# appends the set its own zygisk reads. Seeding the scratch copy from the
-# current pif.prop keeps asfetch's security-patch reuse working.
-# DISABLED: `asfetch autopif` installs the NEWEST Pixel Canary (Pixel 9 / 10),
-# which Google no longer grants STRONG — it cross-checks the claimed first-API
-# level against the device's real launch OS, so only a device that actually
-# shipped on Android <=12 (the Pixel 6 series) stays consistent. The Pixel 6
-# beta fetch added below is the primary path now; this block is kept (behind a
-# false guard) only so the in-process fetcher can be restored if that changes.
+# ---- HTTP fetch helper (curl / busybox wget / wget) ------------------------
 fetch() {
     _o="$1"; _u="$2"; _ref="$3"
     if [ -n "$BB" ]; then
@@ -269,11 +233,9 @@ if [ -z "$SECURITY_PATCH" ]; then
 fi
 [ -z "$SECURITY_PATCH" ] && SECURITY_PATCH="$(date '+%Y-%m')-05"
 
-# ---- 5. emit the identity, then let the engine install it -------------------
-# The build fields are engine-neutral; the spoof flags are not. Fork wants
-# spoofProvider=0 / spoofVendingFinger=1 in custom.pif.prop, inject-s wants
-# spoofProvider=false / spoofVendingBuild=true in pif.prop. engine.sh supplies
-# both halves.
+# ---- 5. emit the identity, then let engine.sh install it -------------------
+# Build fields are engine-neutral; engine_spoof_block appends Fork's defaults
+# + any overrides from nobi/spoof.conf.
 FP="google/$PRODUCT/$DEVICE:CANARY/$ID/$INCREMENTAL:user/release-keys"
 TMP="$W/pif.prop"
 cat > "$TMP" <<EOF

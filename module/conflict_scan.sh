@@ -11,11 +11,9 @@
 # We do both, plus rm -rf for already-applied state. customize.sh handles
 # install-time bulk removal; this script handles steady-state monitoring.
 
-# Build-spoof (PIF-family) modules. They double-hook the bundled PlayIntegrityFork
-# on the Fork/inject lines, so those lines disable them. The PIF-less "Lite" line
-# ships NO Build spoof and is meant to run alongside the user's own PIF, so Lite
-# KEEPS these — removing them there is exactly what stopped Lite + PlayIntegrityFork
-# from working.
+# Build-spoof (PIF-family) modules. They double-hook the bundled PlayIntegrityFork,
+# so they are disabled when ENGINE is active. (If ENGINE=none is ever set in a
+# custom build without bundled PIF, standalone PIF modules remain enabled.)
 PIF_CONFLICTS='
 playintegrityfix
 playintegrityfork
@@ -49,9 +47,7 @@ specter
 
 MODPATH="${MODPATH:-/data/adb/modules/tricky_store}"
 
-# The Lite line (ENGINE=none) bundles no PIF, so a standalone Build-spoof module
-# is a wanted companion, not a conflict — only fold the PIF family into the removal
-# list on the Fork/inject lines that DO bundle their own.
+# Skip PIF-family disabling only if ENGINE=none is configured in engine.sh.
 ENGINE=none
 [ -f "$MODPATH/engine.sh" ] && . "$MODPATH/engine.sh" 2>/dev/null
 [ "${ENGINE:-none}" != "none" ] && CONFLICTS="$CONFLICTS
@@ -76,10 +72,8 @@ done
 
 # Shared-id special case: a full keystore/attestation toolkit (author MeowDump)
 # ships under the SAME module id as osm0sis PlayIntegrityFork (playintegrityfix).
-# The Lite line keeps playintegrityfix for the plain Build-spoof Fork, but that
-# toolkit fights the engine, so remove THAT one on every line. It is told apart by
-# its module.prop: the real Fork says osm0sis/PlayIntegrityFork with no webuiIcon,
-# the toolkit carries a MeowDump author or a webuiIcon field.
+# Even if ENGINE=none leaves plain PlayIntegrityFork intact, that toolkit fights
+# the attestation engine and must be disabled. Told apart by module.prop metadata.
 _ib=/data/adb/modules/playintegrityfix
 if [ -d "$_ib" ] && [ "$SELF_BASENAME" != playintegrityfix ] \
    && grep -qiE 'MeowDump|webuiIcon|ntegrity.?[Bb]ox' "$_ib/module.prop" 2>/dev/null; then

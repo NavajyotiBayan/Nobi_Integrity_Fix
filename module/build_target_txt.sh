@@ -11,9 +11,8 @@
 # Usage:
 #   sh build_target_txt.sh /data/adb/tricky_store/target.txt
 #
-# Anything not in this seed gets auto-added by the ta-enhanced inotify daemon
-# at runtime (PackageManager watcher), so this script's job is the initial
-# seed and the periodic action-button rebuild only.
+# Packages installed later are picked up automatically by the aswatcher.sh daemon
+# at runtime (packages.list monitor), so this script handles the initial seed and
 
 TGT="${1:-/data/adb/tricky_store/target.txt}"
 

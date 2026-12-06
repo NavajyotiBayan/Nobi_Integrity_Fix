@@ -1,0 +1,80 @@
+name: Bug / Bootloop Report
+description: Report a bootloop, crash, Play Integrity failure, or WebUI error with redacted logs
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please export logs first and attach the `.txt` file below.
+        - **If device boots:** Open WebUI → **Export Logs** (saves `/sdcard/Nobi_Integrity_Fix-log-*.txt`)
+        - **After Bootloop Guard recovery:** Attach `/sdcard/Download/Nobi_Crash_Report_*.txt`
+        - **Never upload `keybox.xml`, private keys, or personal tokens.**
+
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: Issue Type
+      options:
+        - Bootloop / Device didn't boot
+        - Play Integrity check failed (BASIC / DEVICE / STRONG)
+        - TEE daemon / keystore hook error
+        - WebUI / Doctor error
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: module_version
+    attributes:
+      label: Module Version
+      placeholder: e.g. v1.0.1
+    validations:
+      required: true
+
+  - type: input
+    id: android_rom
+    attributes:
+      label: Device, Android Version & ROM
+      placeholder: e.g. Moto Edge 30, Android 15, LineageOS 22.1 / Stock
+    validations:
+      required: true
+
+  - type: dropdown
+    id: root_manager
+    attributes:
+      label: Root Manager
+      options:
+        - KernelSU
+        - KernelSU-Next
+        - SukiSU
+        - APatch
+        - Magisk
+    validations:
+      required: true
+
+  - type: input
+    id: zygisk_provider
+    attributes:
+      label: Zygisk Provider & Hiding Setup
+      placeholder: e.g. Zygisk Next / ReZygisk / NeoZygisk / Magisk built-in + Shamiko
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe what happened and which step/stage failed (if Bootloop Guard tripped).
+      placeholder: Steps to reproduce or symptoms...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Exported Log / Crash Report (attach .txt file or paste below)
+      description: Drag and drop Nobi_Crash_Report_*.txt or Nobi_Integrity_Fix-log-*.txt here. Do NOT include keybox.xml.
+      placeholder: Paste or drag-and-drop your redacted .txt log here...
+    validations:
+      required: false

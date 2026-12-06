@@ -38,7 +38,9 @@ attest_early() { return 1; }
 
 # Fork-based supervisor + daemon (TEESimulator-RS standard pattern).
 attest_start() {
-    "$MODDIR/supervisor" "$MODDIR/daemon" "$MODDIR" &
+    _tee_log="${AS_LOGS:-/data/adb/tricky_store/nobi/logs}/tee_daemon.log"
+    mkdir -p "${_tee_log%/*}" 2>/dev/null
+    "$MODDIR/supervisor" "$MODDIR/daemon" "$MODDIR" >> "$_tee_log" 2>&1 </dev/null &
 }
 
 # True while the TEE daemon is alive.

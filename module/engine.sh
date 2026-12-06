@@ -2,8 +2,8 @@
 # Play Integrity engine adapter — PlayIntegrityFork.
 #
 # The shared module scripts never touch a pif file directly; they go through the
-# functions here. build.sh overlays exactly one adapter per build, so action.sh,
-# service.sh, pif_native_fetch.sh and customize.sh are identical in both.
+# adapter functions here so action.sh, service.sh, pif_native_fetch.sh, and
+# customize.sh stay cleanly decoupled from engine specifics.
 #
 # Fork's zygisk reads custom.pif.prop, which only its own migrate.sh can produce
 # from a pif.prop. Its spoof flags are numeric.

@@ -20,6 +20,7 @@ REQUIRED_ENTRIES = {
     "post-fs-data.sh",
     "action.sh",
     "as_store.sh",
+    "boot_guard.sh",
     "clean_gms.sh",
     "profile_ctl.sh",
     "target_ctl.sh",

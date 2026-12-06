@@ -10,7 +10,7 @@
 #
 #   /data/adb/tricky_store/nobi/
 #     config      user settings, key=value      (auto_fp=0, interval_sec=86400)
-#     state       internal state, key=value     (kb_engine=asfetch, fp_idx=2,
+#     state       internal state, key=value     (kb_engine=curl, fp_idx=2,
 #                 and the pids of the loops we run: refresh=, ts_loop=, ...)
 #     apps.map    per-app keybox + mode          (was app_keybox.map)
 #     packages    user-added target packages     (was custom_packages)
@@ -128,7 +128,7 @@ as_killpi() {
 }
 
 # Every setting there is, in the order the config file lists them.
-AS_KEYS="auto_fp auto_keybox status_indicator rom_spoof_block spoof_patch_props logcat_cleanup denylist_gms hide_rom_markers custom_keybox custom_pif patch_system patch_vendor patch_boot interval_sec github_repo github_token github_branch github_path keybox_url keybox_api_key"
+AS_KEYS="auto_fp auto_keybox status_indicator rom_spoof_block spoof_patch_props logcat_cleanup denylist_gms hide_rom_markers bootloop_guard custom_keybox custom_pif patch_system patch_vendor patch_boot interval_sec github_repo github_token github_branch github_path keybox_url keybox_api_key"
 
 # What a setting means when nothing has been written. Everything the module does
 # on its own is on; the opt-ins are off. spoof_patch_props is opt-in: by default
@@ -138,7 +138,7 @@ AS_KEYS="auto_fp auto_keybox status_indicator rom_spoof_block spoof_patch_props 
 # rewritten to the attested date turns it on.
 as_default() {
     case "$1" in
-        auto_keybox|status_indicator|rom_spoof_block|logcat_cleanup|denylist_gms) echo 1 ;;
+        auto_keybox|status_indicator|rom_spoof_block|logcat_cleanup|denylist_gms|bootloop_guard) echo 1 ;;
         auto_fp|custom_keybox|custom_pif|spoof_patch_props|hide_rom_markers) echo 0 ;;
         interval_sec) echo 86400 ;;
         github_repo) echo "" ;;
