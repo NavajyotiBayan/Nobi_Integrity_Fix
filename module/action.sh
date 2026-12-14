@@ -148,13 +148,6 @@ _find_active_pif() {
 }
 
 _act_pif=$(_find_active_pif 2>/dev/null || true)
-if as_on custom_pif && [ -n "$_act_pif" ] && \
-   grep -qE '^FINGERPRINT=google/(bluejay|panther)_beta/.*:CANARY/' "$_act_pif" 2>/dev/null; then
-    as_set custom_pif 0 >/dev/null 2>&1 || :
-    rm -f "$CONFIG_DIR/custom.pif.prop" 2>/dev/null
-    _act_pif=""
-fi
-
 if as_on custom_pif && [ -n "$_act_pif" ]; then
     [ ! -s "$MODPATH/custom.pif.prop" ] && engine_install_pif "$_act_pif" >/dev/null 2>&1
     _pn=$(st_get pif_name 2>/dev/null)

@@ -159,9 +159,9 @@ engine_install_pif() {
     return 0
 }
 
-# engine_is_legacy_pif SRC — 0 (true) when SRC is missing, empty, or holds a
-# deprecated v1.0.0/v1.0.1 Pixel 6a (bluejay) / Pixel 7 (panther) canary PIF
-# that no longer passes all 3 Play Integrity checks.
+# engine_is_legacy_pif SRC — 0 (true) when SRC is missing, empty, or holds an
+# older Pixel 6a (bluejay) / Pixel 7 (panther) Canary auto-profile before
+# Google Pixel Tablet (tangorpro) became the standard fallback baseline.
 engine_is_legacy_pif() {
     _lp="$1"
     [ -s "$_lp" ] || return 0

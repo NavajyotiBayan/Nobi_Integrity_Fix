@@ -76,13 +76,14 @@ if engine_install_pif "$TMP"; then
         if command -v as_set_multi >/dev/null 2>&1; then
             as_set_multi custom_pif 1 auto_fp 0
             if [ -n "$_dev" ]; then
-                st_set_multi pif_name "${SRC##*/}" pif_model "$_dev"
+                st_set_multi pif_name "${SRC##*/}" pif_model "$_dev" pif_migrated_tablet 1
             else
-                st_set_multi pif_name "${SRC##*/}"; st_del pif_model
+                st_set_multi pif_name "${SRC##*/}" pif_migrated_tablet 1; st_del pif_model
             fi
         else
             as_set custom_pif 1; as_set auto_fp 0
             st_set pif_name "${SRC##*/}"
+            st_set pif_migrated_tablet 1
             [ -n "$_dev" ] && st_set pif_model "$_dev" || st_del pif_model
         fi
     fi

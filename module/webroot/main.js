@@ -1,5 +1,5 @@
 /**
- * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.3)
+ * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.4)
  * KernelSU Wallpaper Monet (/internal/colors.css), Edge-to-Edge Insets & Offline-First Controls
  */
 
@@ -1828,6 +1828,11 @@
         return ksuExec("sh " + MOD + "/profile_ctl.sh online_list", 45000).then(function (r) {
           var devs = (r.stdout || "").trim().split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
           if (devs.length && dom.selOnlineProfile) {
+            devs.sort(function (a, b) {
+              if (a === "tangorpro") return -1;
+              if (b === "tangorpro") return 1;
+              return 0;
+            });
             dom.selOnlineProfile.innerHTML = "";
             devs.forEach(function (d) {
               var opt = document.createElement("option");
@@ -1882,6 +1887,8 @@
           return;
         }
         list.sort(function (a, b) {
+          if (a.device === "tangorpro") return -1;
+          if (b.device === "tangorpro") return 1;
           var ma = (a.model || "").match(/Pixel\s+(\d+)(.*)/);
           var mb = (b.model || "").match(/Pixel\s+(\d+)(.*)/);
           if (ma && mb) {
@@ -2339,7 +2346,7 @@
     applyAppearance(state.theme, state.palette);
     setBootSkeleton(true);
     var stopSkel = function () { setBootSkeleton(false); };
-    logToTerminal("Nobi Integrity Fix v1.0.3 initialized.", "ok");
+    logToTerminal("Nobi Integrity Fix v1.0.4 initialized.", "ok");
 
     if (typeof ksu !== "undefined" && ksu.exec) {
       refreshAll().then(stopSkel, stopSkel);

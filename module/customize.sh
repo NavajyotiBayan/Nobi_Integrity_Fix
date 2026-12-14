@@ -68,7 +68,7 @@ fi
 
 # ── Modern Minimalist Installation UI ─────────────────────
 ui_print " "
-ui_print "╭── NOBI INTEGRITY FIX · ${VERSION:-v1.0.3} ────────"
+ui_print "╭── NOBI INTEGRITY FIX · ${VERSION:-v1.0.4} ────────"
 ui_print "│  Hardware Keystore & Strong Play Shield"
 ui_print "│  Author   : NavajyotiBayan"
 ui_print "╰─────────────────────────────────────"
@@ -233,10 +233,16 @@ rm -f "$MODPATH/prop_unify.sh" "$MODPATH/keybox_info.sh" "$MODPATH/keybox.xml" "
 
 # Restore or initialize PIF (Default Pixel Tablet tangorpro baseline)
 _custom_pif_ok=0
+_pif_migrated=""
+if [ -f "$MODPATH/as_store.sh" ]; then
+  _pif_migrated=$(MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" sh "$MODPATH/as_store.sh" state-get pif_migrated_tablet 2>/dev/null)
+fi
 if [ -s "$CONFIG_DIR/custom.pif.prop" ] && \
    grep -q '^custom_pif=1' "$CONFIG_DIR/nobi/config" 2>/dev/null; then
-  if grep -qE '^FINGERPRINT=google/(bluejay|panther)_beta/.*:CANARY/' "$CONFIG_DIR/custom.pif.prop" 2>/dev/null; then
-    # Upgrade deprecated v1.0.0/v1.0.1 Canary custom preset back to managed Pixel Tablet baseline.
+  if [ "$_pif_migrated" != "1" ] && \
+     grep -qE '^FINGERPRINT=google/(bluejay|panther)_beta/.*:CANARY/' "$CONFIG_DIR/custom.pif.prop" 2>/dev/null; then
+    # One-time upgrade of deprecated v1.0.0/v1.0.1 Canary lock to Google Pixel Tablet baseline;
+    # subsequent manual selections via WebUI keep pif_migrated_tablet=1 and remain untouched.
     rm -f "$CONFIG_DIR/custom.pif.prop" 2>/dev/null
     [ -f "$MODPATH/as_store.sh" ] && \
       MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" sh "$MODPATH/as_store.sh" set custom_pif 0 >/dev/null 2>&1 || :
@@ -244,9 +250,7 @@ if [ -s "$CONFIG_DIR/custom.pif.prop" ] && \
     _custom_pif_ok=1
     if [ -f "$MODPATH/as_store.sh" ]; then
       _st_mdl=$(MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" sh "$MODPATH/as_store.sh" state-get pif_model 2>/dev/null)
-      case "$_st_mdl" in
-        ''|*6a*|*bluejay*) engine_sync_pif_state "$CONFIG_DIR/custom.pif.prop" >/dev/null 2>&1 || : ;;
-      esac
+      [ -z "$_st_mdl" ] && { engine_sync_pif_state "$CONFIG_DIR/custom.pif.prop" >/dev/null 2>&1 || : ; }
     fi
     ui_print "│  ✔ Custom profile restored"
   fi
@@ -264,6 +268,8 @@ if [ "$_custom_pif_ok" = "0" ]; then
     ui_print "│  ✔ Profile : Retained active identity"
   fi
 fi
+[ -f "$MODPATH/as_store.sh" ] && \
+  MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" sh "$MODPATH/as_store.sh" state-set pif_migrated_tablet 1 >/dev/null 2>&1 || :
 [ -f "$MODPATH/sync_patch.sh" ] && \
   MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" sh "$MODPATH/sync_patch.sh" >/dev/null 2>&1 || :
 
