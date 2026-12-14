@@ -159,6 +159,38 @@ engine_install_pif() {
     return 0
 }
 
+# engine_is_legacy_pif SRC — 0 (true) when SRC is missing, empty, or holds a
+# deprecated v1.0.0/v1.0.1 Pixel 6a (bluejay) / Pixel 7 (panther) canary PIF
+# that no longer passes all 3 Play Integrity checks.
+engine_is_legacy_pif() {
+    _lp="$1"
+    [ -s "$_lp" ] || return 0
+    grep -qE '^FINGERPRINT=google/(bluejay|panther)_beta/.*:CANARY/' "$_lp" 2>/dev/null && return 0
+    grep -q '^DEVICE=bluejay' "$_lp" 2>/dev/null && return 0
+    return 1
+}
+
+# engine_sync_pif_state SRC [SOURCE_LABEL] — sync nobi/state display fields
+# (pif_model, pif_name) from SRC so UI/Action never retain stale model names.
+engine_sync_pif_state() {
+    _sp="$1"
+    _src_lbl="${2:-}"
+    [ -s "$_sp" ] || return 1
+    _mdl=$(grep -m1 '^MODEL=' "$_sp" 2>/dev/null | cut -d= -f2- | tr -d '"\r')
+    _dev=$(grep -m1 '^DEVICE=' "$_sp" 2>/dev/null | cut -d= -f2- | tr -d '"\r')
+    [ -n "$_mdl" ] || return 0
+    _lbl="${_mdl}${_dev:+ ($_dev)}"
+    _full="${_src_lbl:+${_lbl} · ${_src_lbl}}"
+    _full="${_full:-$_lbl}"
+    if command -v st_set_multi >/dev/null 2>&1; then
+        st_set_multi pif_model "$_mdl" pif_name "$_full"
+    elif [ -f "$MODPATH/as_store.sh" ]; then
+        MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" \
+            sh "$MODPATH/as_store.sh" state-set-multi pif_model "$_mdl" pif_name "$_full" >/dev/null 2>&1 || :
+    fi
+    return 0
+}
+
 # engine_autopif — upstream's own fetcher; the fallback when our native crawl
 # fails. Leaves the engine's prop file in place. 0 on success.
 engine_autopif() {

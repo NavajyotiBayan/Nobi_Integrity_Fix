@@ -135,14 +135,26 @@ delay
 # ── Step 3/5: Device Spoof Profile ────────────────────────
 echo "╭── [3/5] SPOOF IDENTITY MATRIX ──────"
 _find_active_pif() {
-    for _pf in "$MODPATH/custom.pif.prop" "$MODPATH/pif.prop" \
-               "$CONFIG_DIR/custom.pif.prop" "$CONFIG_DIR/pif.prop"; do
+    if as_on custom_pif; then
+        set -- "$MODPATH/custom.pif.prop" "$CONFIG_DIR/custom.pif.prop" \
+               "$MODPATH/pif.prop" "$CONFIG_DIR/pif.prop"
+    else
+        set -- "$MODPATH/custom.pif.prop" "$MODPATH/pif.prop" "$CONFIG_DIR/pif.prop"
+    fi
+    for _pf in "$@"; do
         [ -s "$_pf" ] && grep -q '^FINGERPRINT=' "$_pf" 2>/dev/null && { echo "$_pf"; return 0; }
     done
     return 1
 }
 
 _act_pif=$(_find_active_pif 2>/dev/null || true)
+if as_on custom_pif && [ -n "$_act_pif" ] && \
+   grep -qE '^FINGERPRINT=google/(bluejay|panther)_beta/.*:CANARY/' "$_act_pif" 2>/dev/null; then
+    as_set custom_pif 0 >/dev/null 2>&1 || :
+    rm -f "$CONFIG_DIR/custom.pif.prop" 2>/dev/null
+    _act_pif=""
+fi
+
 if as_on custom_pif && [ -n "$_act_pif" ]; then
     [ ! -s "$MODPATH/custom.pif.prop" ] && engine_install_pif "$_act_pif" >/dev/null 2>&1
     _pn=$(st_get pif_name 2>/dev/null)
@@ -151,25 +163,26 @@ if as_on custom_pif && [ -n "$_act_pif" ]; then
     [ -n "$_pn" ] && echo "│  ✔ Source : ${_pn}"
 else
     FP_SRC=""
-    if [ "${ENGINE:-none}" != "none" ] && { as_on auto_fp || [ -z "$_act_pif" ]; }; then
-        if [ -s "$MODPATH/pif_native_fetch.sh" ] && bounded 90 sh "$MODPATH/pif_native_fetch.sh" >"$AS_LOGS/autopif.log" 2>&1; then
+    if [ "${ENGINE:-none}" != "none" ]; then
+        if [ -s "$MODPATH/pif_native_fetch.sh" ] && bounded 120 sh "$MODPATH/pif_native_fetch.sh" >"$AS_LOGS/autopif.log" 2>&1; then
             FP_SRC="Canary Fetch"
-        elif [ -z "$_act_pif" ] && bounded 90 engine_autopif >/dev/null 2>&1; then
-            FP_SRC="Upstream AutoPIF"
         fi
     fi
     if [ -n "$FP_SRC" ]; then
         _act_pif=$(_find_active_pif 2>/dev/null || true)
-    elif [ -n "$_act_pif" ]; then
-        # Preserve existing active PIF instead of resetting back to baseline.
+    elif [ -n "$_act_pif" ] && grep -q '^DEVICE=tangorpro' "$_act_pif" 2>/dev/null; then
+        # Network fetch unavailable: keep existing valid Pixel Tablet identity intact.
         [ ! -s "$MODPATH/custom.pif.prop" ] && engine_install_pif "$_act_pif" >/dev/null 2>&1
         FP_SRC="Retained"
     else
-        P6A_PROP="$MODPATH/pif_fallback_1.prop"
-        if [ -s "$P6A_PROP" ] && grep -q "FINGERPRINT=" "$P6A_PROP"; then
-            engine_install_pif "$P6A_PROP" >/dev/null 2>&1
-            cp -f "$P6A_PROP" "$CONFIG_DIR/pif.prop" 2>/dev/null
+        BASE_PROP="$MODPATH/pif_fallback_1.prop"
+        if [ -s "$BASE_PROP" ] && grep -q "FINGERPRINT=" "$BASE_PROP"; then
+            engine_install_pif "$BASE_PROP" >/dev/null 2>&1
+            cp -f "$BASE_PROP" "$CONFIG_DIR/pif.prop" 2>/dev/null
             FP_SRC="Pixel Tablet Baseline"
+            _act_pif=$(_find_active_pif 2>/dev/null || true)
+        elif [ "${ENGINE:-none}" != "none" ] && bounded 120 engine_autopif >/dev/null 2>&1; then
+            FP_SRC="Upstream AutoPIF"
             _act_pif=$(_find_active_pif 2>/dev/null || true)
         fi
     fi
@@ -178,8 +191,8 @@ else
     _mdl="${_mdl:-Pixel Tablet}"
     _lbl="${_mdl}${_dev:+ ($_dev)}"
     st_set pif_model "$_mdl"
-    st_set pif_name "${_lbl} · ${FP_SRC:-Retained}"
-    echo "│  ✔ Profile: ${_lbl} (${FP_SRC:-Retained})"
+    st_set pif_name "${_lbl} · ${FP_SRC:-Pixel Tablet Baseline}"
+    echo "│  ✔ Profile: ${_lbl} (${FP_SRC:-Pixel Tablet Baseline})"
 fi
 echo "╰─────────────────────────────────────"
 echo " "

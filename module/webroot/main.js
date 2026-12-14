@@ -1,5 +1,5 @@
 /**
- * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.2)
+ * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.3)
  * KernelSU Wallpaper Monet (/internal/colors.css), Edge-to-Edge Insets & Offline-First Controls
  */
 
@@ -2339,7 +2339,7 @@
     applyAppearance(state.theme, state.palette);
     setBootSkeleton(true);
     var stopSkel = function () { setBootSkeleton(false); };
-    logToTerminal("Nobi Integrity Fix v1.0.2 initialized.", "ok");
+    logToTerminal("Nobi Integrity Fix v1.0.3 initialized.", "ok");
 
     if (typeof ksu !== "undefined" && ksu.exec) {
       refreshAll().then(stopSkel, stopSkel);

@@ -453,8 +453,21 @@ fi
                 sh "$MODDIR/pif_native_fetch.sh" >"$AS_LOGS/autopif.log" 2>&1 && FP_DONE=1
                 cat "$AS_LOGS/autopif.log" 2>/dev/null | log -t "Nobi_Integrity_Fix-hourly"
             fi
-            if [ "$FP_DONE" = 0 ]; then
-                engine_autopif 2>&1 | log -t "Nobi_Integrity_Fix-hourly"
+            if [ "$FP_DONE" = 0 ] && { [ ! -s "$MODDIR/custom.pif.prop" ] || engine_is_legacy_pif "$MODDIR/custom.pif.prop"; }; then
+                if [ -s "$MODDIR/pif_fallback_1.prop" ]; then
+                    engine_install_pif "$MODDIR/pif_fallback_1.prop" >/dev/null 2>&1 && \
+                        cp -f "$MODDIR/pif_fallback_1.prop" "$CONFIG_DIR/pif.prop" 2>/dev/null && FP_DONE=2
+                else
+                    engine_autopif 2>&1 | log -t "Nobi_Integrity_Fix-hourly" && FP_DONE=3
+                fi
+            fi
+            if [ "$FP_DONE" -gt 0 ]; then
+                _hl_pif=""
+                for _pf in "$MODDIR/custom.pif.prop" "$MODDIR/pif.prop" "$CONFIG_DIR/pif.prop"; do
+                    [ -s "$_pf" ] && { _hl_pif="$_pf"; break; }
+                done
+                [ "$FP_DONE" = 1 ] && _hl_lbl="Canary Fetch" || _hl_lbl="Pixel Tablet Baseline"
+                [ -n "$_hl_pif" ] && engine_sync_pif_state "$_hl_pif" "$_hl_lbl" >/dev/null 2>&1 || :
             fi
             [ -f "$MODDIR/sync_patch.sh" ] && sh "$MODDIR/sync_patch.sh" 2>&1 | log -t "Nobi_Integrity_Fix-hourly"
             # Ensure v1.0.2 spoof flags stay applied after any upstream fetch.

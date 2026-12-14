@@ -29,16 +29,24 @@ esac
 # Every setting lives in one key=value file, so a reset is one rewrite: the file
 # is written out again with every setting at its default. The Advanced tab's
 # spoof-flag overrides and the user-added target packages go with it.
+CONFIG_DIR="${CONFIG_DIR:-/data/adb/tricky_store}"
+AS_CFG_ROOT="${AS_CFG_ROOT:-$CONFIG_DIR}"
 [ -f "$MODPATH/as_store.sh" ] && . "$MODPATH/as_store.sh"
 : "${AS_LOGS:=/data/adb/tricky_store/nobi/logs}"
 mkdir -p "$AS_LOGS" 2>/dev/null
-rm -f "$AS_CONF" "$AS_SPOOF" "$AS_PKGS" 2>/dev/null
+rm -f "$AS_CONF" "$AS_SPOOF" "$AS_PKGS" "$CONFIG_DIR/custom.pif.prop" 2>/dev/null
 as_seed
+# Reset active fingerprint back to shipped Pixel Tablet baseline before Action
+# attempts an online refresh, so an offline reset never retains a stale PIF.
+if [ -f "$MODPATH/engine.sh" ] && [ -s "$MODPATH/pif_fallback_1.prop" ]; then
+    . "$MODPATH/engine.sh"
+    cp -f "$MODPATH/pif_fallback_1.prop" "$CONFIG_DIR/pif.prop" 2>/dev/null
+    engine_install_pif "$MODPATH/pif_fallback_1.prop" >/dev/null 2>&1 || :
+    engine_sync_pif_state "$MODPATH/pif_fallback_1.prop" >/dev/null 2>&1 || :
+fi
 # custom_pif is back at its default (off), so the Action below fetches a fresh
-# fingerprint over any imported one, dropping the now-stale imported-pif name too.
+# fingerprint over the baseline, clearing stale keybox cache markers too.
 command -v st_del >/dev/null 2>&1 && {
-    st_del pif_name
-    st_del pif_model
     st_del kb_etag
     st_del kb_last_mod
     st_del kb_url_hash

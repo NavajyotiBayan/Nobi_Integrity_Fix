@@ -68,7 +68,7 @@ fi
 
 # ── Modern Minimalist Installation UI ─────────────────────
 ui_print " "
-ui_print "╭── NOBI INTEGRITY FIX · ${VERSION:-v1.0.2} ────────"
+ui_print "╭── NOBI INTEGRITY FIX · ${VERSION:-v1.0.3} ────────"
 ui_print "│  Hardware Keystore & Strong Play Shield"
 ui_print "│  Author   : NavajyotiBayan"
 ui_print "╰─────────────────────────────────────"
@@ -235,25 +235,37 @@ rm -f "$MODPATH/prop_unify.sh" "$MODPATH/keybox_info.sh" "$MODPATH/keybox.xml" "
 _custom_pif_ok=0
 if [ -s "$CONFIG_DIR/custom.pif.prop" ] && \
    grep -q '^custom_pif=1' "$CONFIG_DIR/nobi/config" 2>/dev/null; then
-  if engine_install_pif "$CONFIG_DIR/custom.pif.prop" 2>/dev/null; then
+  if grep -qE '^FINGERPRINT=google/(bluejay|panther)_beta/.*:CANARY/' "$CONFIG_DIR/custom.pif.prop" 2>/dev/null; then
+    # Upgrade deprecated v1.0.0/v1.0.1 Canary custom preset back to managed Pixel Tablet baseline.
+    rm -f "$CONFIG_DIR/custom.pif.prop" 2>/dev/null
+    [ -f "$MODPATH/as_store.sh" ] && \
+      MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" sh "$MODPATH/as_store.sh" set custom_pif 0 >/dev/null 2>&1 || :
+  elif engine_install_pif "$CONFIG_DIR/custom.pif.prop" 2>/dev/null; then
     _custom_pif_ok=1
+    if [ -f "$MODPATH/as_store.sh" ]; then
+      _st_mdl=$(MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" sh "$MODPATH/as_store.sh" state-get pif_model 2>/dev/null)
+      case "$_st_mdl" in
+        ''|*6a*|*bluejay*) engine_sync_pif_state "$CONFIG_DIR/custom.pif.prop" >/dev/null 2>&1 || : ;;
+      esac
+    fi
     ui_print "│  ✔ Custom profile restored"
   fi
 fi
 if [ "$_custom_pif_ok" = "0" ]; then
-  if [ ! -s "$CONFIG_DIR/pif.prop" ] || \
-     grep -q 'bluejay_beta/bluejay:CANARY/ZP11\.261016\.008' "$CONFIG_DIR/pif.prop" 2>/dev/null; then
+  if engine_is_legacy_pif "$CONFIG_DIR/pif.prop" || \
+     ! grep -q '^DEVICE=tangorpro' "$CONFIG_DIR/pif.prop" 2>/dev/null; then
     cp -f "$MODPATH/pif_fallback_1.prop" "$CONFIG_DIR/pif.prop" 2>/dev/null
     engine_install_pif "$MODPATH/pif_fallback_1.prop" 2>/dev/null || :
-    if [ -f "$MODPATH/as_store.sh" ]; then
-      MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" sh "$MODPATH/as_store.sh" state-set-multi pif_model "Pixel Tablet" pif_name "Pixel Tablet (tangorpro)" >/dev/null 2>&1 || :
-    fi
+    engine_sync_pif_state "$MODPATH/pif_fallback_1.prop" >/dev/null 2>&1 || :
     ui_print "│  ✔ Profile : Pixel Tablet (tangorpro)"
   else
     engine_install_pif "$CONFIG_DIR/pif.prop" 2>/dev/null || :
+    engine_sync_pif_state "$CONFIG_DIR/pif.prop" >/dev/null 2>&1 || :
     ui_print "│  ✔ Profile : Retained active identity"
   fi
 fi
+[ -f "$MODPATH/sync_patch.sh" ] && \
+  MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" sh "$MODPATH/sync_patch.sh" >/dev/null 2>&1 || :
 
 # Keybox configuration (online sync only — no stale offline keybox shipped)
 if [ -s "$CONFIG_DIR/keybox.xml" ]; then

@@ -44,16 +44,16 @@ fi
 bounded() { _b="$1"; shift; if [ -n "$TO" ]; then $TO "$_b" "$@"; else "$@"; fi; }
 
 dl_out() {
-    if [ -n "$BB" ]; then bounded 60 $BB wget -q -T 20 -O - "$1" 2>/dev/null && return 0; fi
-    if command -v curl >/dev/null 2>&1; then bounded 60 curl -fsSL --connect-timeout 15 --max-time 55 "$1" 2>/dev/null && return 0; fi
-    if command -v wget >/dev/null 2>&1; then bounded 60 wget -q -T 20 -O - "$1" 2>/dev/null && return 0; fi
+    if command -v curl >/dev/null 2>&1; then bounded 15 curl -fsSL --connect-timeout 6 --max-time 14 "$1" 2>/dev/null && return 0; fi
+    if [ -n "$BB" ]; then bounded 15 $BB wget -q -T 8 -O - "$1" 2>/dev/null && return 0; fi
+    if command -v wget >/dev/null 2>&1; then bounded 15 wget -q -T 8 -O - "$1" 2>/dev/null && return 0; fi
     return 1
 }
 dl_to() {
     _o="$1"; _u="$2"; rm -f "$_o"
-    if [ -n "$BB" ]; then bounded 90 $BB wget -q -T 30 -O "$_o" "$_u" 2>/dev/null; [ -s "$_o" ] && return 0; fi
-    if command -v curl >/dev/null 2>&1; then bounded 90 curl -fsSL --connect-timeout 15 --max-time 85 -o "$_o" "$_u" 2>/dev/null; [ -s "$_o" ] && return 0; fi
-    if command -v wget >/dev/null 2>&1; then bounded 90 wget -q -T 30 -O "$_o" "$_u" 2>/dev/null; [ -s "$_o" ] && return 0; fi
+    if command -v curl >/dev/null 2>&1; then bounded 16 curl -fsSL --connect-timeout 6 --max-time 14 -o "$_o" "$_u" 2>/dev/null; [ -s "$_o" ] && return 0; fi
+    if [ -n "$BB" ]; then bounded 16 $BB wget -q -T 8 -O "$_o" "$_u" 2>/dev/null; [ -s "$_o" ] && return 0; fi
+    if command -v wget >/dev/null 2>&1; then bounded 16 wget -q -T 8 -O "$_o" "$_u" 2>/dev/null; [ -s "$_o" ] && return 0; fi
     return 1
 }
 

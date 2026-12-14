@@ -17,8 +17,8 @@
 CONFIG_DIR="${CONFIG_DIR:-/data/adb/tricky_store}"
 AS_CFG_ROOT="${AS_CFG_ROOT:-$CONFIG_DIR}"
 TARGET="$CONFIG_DIR/pif.prop"
-TIMEOUT=15   # idle timeout per fetch; the outer per-fetch cap is TIMEOUT + CAP_EXTRA
-CAP_EXTRA=60
+TIMEOUT=8    # idle/connect timeout per attempt; bounded cap is TIMEOUT + CAP_EXTRA
+CAP_EXTRA=8
 
 log() { echo "pif_native_fetch: $*"; }
 
@@ -55,19 +55,21 @@ elif [ -n "$BB" ] && "$BB" timeout 5 true >/dev/null 2>&1; then TO="$BB timeout"
 fi
 bounded() { _bs="$1"; shift; if [ -n "$TO" ]; then $TO "$_bs" "$@"; else "$@"; fi; }
 
-# ---- HTTP fetch helper (curl / busybox wget / wget) ------------------------
+# ---- HTTP fetch helper (curl -> busybox wget -> wget) ------------------------
+# Prefer curl first because --connect-timeout fails dead/blocked hosts cleanly
+# in 6s instead of waiting for TCP SYN retry before failing over to mirrors.
 fetch() {
     _o="$1"; _u="$2"; _ref="$3"
+    if command -v curl >/dev/null 2>&1; then
+        rm -f "$_o"
+        if [ -n "$_ref" ]; then bounded $((TIMEOUT + CAP_EXTRA)) curl -fsSL --connect-timeout 6 --speed-limit 1 --speed-time "$TIMEOUT" --max-time $((TIMEOUT + CAP_EXTRA - 2)) -e "$_ref" -o "$_o" "$_u" 2>/dev/null
+        else bounded $((TIMEOUT + CAP_EXTRA)) curl -fsSL --connect-timeout 6 --speed-limit 1 --speed-time "$TIMEOUT" --max-time $((TIMEOUT + CAP_EXTRA - 2)) -o "$_o" "$_u" 2>/dev/null; fi
+        [ -s "$_o" ] && return 0
+    fi
     if [ -n "$BB" ]; then
         rm -f "$_o"
         if [ -n "$_ref" ]; then bounded $((TIMEOUT + CAP_EXTRA)) "$BB" wget -q -T "$TIMEOUT" --header "Referer: $_ref" -O "$_o" "$_u" 2>/dev/null
         else bounded $((TIMEOUT + CAP_EXTRA)) "$BB" wget -q -T "$TIMEOUT" -O "$_o" "$_u" 2>/dev/null; fi
-        [ -s "$_o" ] && return 0
-    fi
-    if command -v curl >/dev/null 2>&1; then
-        rm -f "$_o"
-        if [ -n "$_ref" ]; then bounded $((TIMEOUT + CAP_EXTRA)) curl -fsSL --connect-timeout 15 --speed-limit 1 --speed-time "$TIMEOUT" --max-time $((TIMEOUT + CAP_EXTRA - 5)) -e "$_ref" -o "$_o" "$_u" 2>/dev/null
-        else bounded $((TIMEOUT + CAP_EXTRA)) curl -fsSL --connect-timeout 15 --speed-limit 1 --speed-time "$TIMEOUT" --max-time $((TIMEOUT + CAP_EXTRA - 5)) -o "$_o" "$_u" 2>/dev/null; fi
         [ -s "$_o" ] && return 0
     fi
     if command -v wget >/dev/null 2>&1; then
@@ -116,8 +118,9 @@ try_beta() { # $1=codename -> installs it into the engine, 0 on success
     [ "$_got" = 1 ] || return 1
     # Keep canonical build fields, derive wildcard System Properties, and apply
     # engine spoof settings so the installed custom.pif.prop matches the baseline.
-    grep -E '^(MANUFACTURER|MODEL|FINGERPRINT|BRAND|PRODUCT|DEVICE|RELEASE|ID|INCREMENTAL|TYPE|TAGS|SECURITY_PATCH|DEVICE_INITIAL_SDK_INT)=' \
-        "$W/$_c.pif.prop" > "$W/identity.prop" 2>/dev/null
+    tr -d '\r' < "$W/$_c.pif.prop" \
+        | grep -E '^(MANUFACTURER|MODEL|FINGERPRINT|BRAND|PRODUCT|DEVICE|RELEASE|ID|INCREMENTAL|TYPE|TAGS|SECURITY_PATCH|DEVICE_INITIAL_SDK_INT)=' \
+        > "$W/identity.prop" 2>/dev/null
     grep -q '^FINGERPRINT=' "$W/identity.prop" || return 1
     _bid=$(sed -n 's/^ID=//p' "$W/identity.prop" | head -1 | tr -d '\r')
     _bsp=$(sed -n 's/^SECURITY_PATCH=//p' "$W/identity.prop" | head -1 | tr -d '\r')
@@ -154,20 +157,57 @@ fi
 PIXEL_DEVICES="tangorpro|Pixel Tablet"
 NDEV=$(printf '%s\n' "$PIXEL_DEVICES" | $GREP -c .)
 
-# ---- 3. query builds per product until one yields a canary; bounded tries ----
+# ---- 3. query builds per product until one yields active QPR3 beta/canary ----
 THISDEV=$(getprop ro.product.device 2>/dev/null)
-MODEL=""; PRODUCT=""; DEVICE=""; ID=""; INCREMENTAL=""
+MODEL=""; PRODUCT=""; DEVICE=""; ID=""; INCREMENTAL=""; REL=""
 
-parse_canary() { # reads $W/builds.json -> sets ID/INCREMENTAL, 0 on a canary hit
+parse_canary() { # reads $W/builds.json -> sets ID/INCREMENTAL/REL, 0 on hit
     # Bot-wall guard: a rate-limited IP gets HTML ('<') instead of JSON ('{');
     # treat that as a miss so we roll to the next product.
     case "$(head -c1 "$W/builds.json" 2>/dev/null)" in '{'|'[') ;; *) return 1 ;; esac
-    # `"canary": true` sits in a previewMetadata sub-object AFTER buildId /
-    # releaseCandidateName in each entry, so reverse the lines first — then a
-    # forward -A window captures the ids of that same (newest) canary block.
-    reverse < "$W/builds.json" | $GREP -m1 -A25 '"canary": *true' > "$W/canary.json" 2>/dev/null
-    ID=$($GREP 'releaseCandidateName' "$W/canary.json" | cut -d'"' -f4 | head -n1)
-    INCREMENTAL=$($GREP 'buildId' "$W/canary.json" | cut -d'"' -f4 | head -n1)
+    ID=""; INCREMENTAL=""; REL=""
+    if command -v awk >/dev/null 2>&1; then
+        _parsed=$(awk -F'"' '
+            function record_entry(rel, n, i, tp) {
+                if (id == "" || inc == "") return
+                if (active == 1 && pmid ~ /^cinnamonbun-/) {
+                    rel = ""
+                    n = split(track, tp, " ")
+                    for (i = 1; i <= n; i++) if (tp[i] ~ /^[0-9]+$/) { rel = tp[i]; break }
+                    if (rel == "") rel = "17"
+                    beta_id = id; beta_inc = inc; beta_rel = rel
+                }
+                if (canary == 1) {
+                    can_id = id; can_inc = inc
+                }
+            }
+            /"product"[ \t]*:/ { record_entry(); id=""; inc=""; track=""; pmid=""; active=0; canary=0; next }
+            /"releaseCandidateName"[ \t]*:/ { id=$4 }
+            /"buildId"[ \t]*:/ { inc=$4 }
+            /"id"[ \t]*:/ { pmid=$4 }
+            /"releaseTrackName"[ \t]*:/ { track=$4 }
+            /"active"[ \t]*:[ \t]*true/ { active=1 }
+            /"canary"[ \t]*:[ \t]*true/ { canary=1 }
+            END {
+                record_entry()
+                if (beta_id != "") printf "%s|%s|%s\n", beta_id, beta_inc, beta_rel
+                else if (can_id != "") printf "%s|%s|CANARY\n", can_id, can_inc
+            }
+        ' "$W/builds.json" 2>/dev/null)
+        if [ -n "$_parsed" ]; then
+            ID=${_parsed%%|*}
+            _rest=${_parsed#*|}
+            INCREMENTAL=${_rest%%|*}
+            REL=${_rest#*|}
+        fi
+    fi
+    if [ -z "$ID" ] || [ -z "$INCREMENTAL" ]; then
+        # Fallback if awk is unavailable: capture newest canary block via reverse + grep -A.
+        reverse < "$W/builds.json" | $GREP -m1 -A25 '"canary": *true' > "$W/canary.json" 2>/dev/null
+        ID=$($GREP 'releaseCandidateName' "$W/canary.json" | cut -d'"' -f4 | head -n1)
+        INCREMENTAL=$($GREP 'buildId' "$W/canary.json" | cut -d'"' -f4 | head -n1)
+        REL="CANARY"
+    fi
     [ -n "$ID" ] && [ -n "$INCREMENTAL" ]
 }
 
@@ -180,7 +220,7 @@ query_product() { # $1=device $2=model -> sets PRODUCT/DEVICE/MODEL on success
     PRODUCT="$_p"; DEVICE="$_d"; MODEL="$_m"
 }
 
-# Prefer THIS device's own identity when we ship it, else a random rotation.
+# Prefer tangorpro (or THISDEV if in list) before falling back.
 if [ -n "$THISDEV" ]; then
     _this_model=$(printf '%s\n' "$PIXEL_DEVICES" | $GREP -m1 "^${THISDEV}|" | cut -d'|' -f2)
     [ -n "$_this_model" ] && query_product "$THISDEV" "$_this_model"
@@ -190,8 +230,6 @@ if [ -z "$PRODUCT" ]; then
     R="${RANDOM:-$$}"
     START=$(( R % NDEV ))
     I=0
-    # Cap tries so an EOL/no-canary pick can never stall the whole run; every
-    # query is independently timeout-bounded by fetch().
     while [ "$I" -lt 4 ] && [ "$I" -lt "$NDEV" ]; do
         IDX=$(( ((START + I) % NDEV) + 1 ))
         LINE=$(printf '%s\n' "$PIXEL_DEVICES" | sed -n "${IDX}p")
@@ -200,36 +238,38 @@ if [ -z "$PRODUCT" ]; then
         query_product "${LINE%%|*}" "${LINE#*|}" && break
     done
 fi
-{ [ -z "$PRODUCT" ] || [ -z "$ID" ] || [ -z "$INCREMENTAL" ]; } && { log "no canary build found."; exit 1; }
-log "device: ${MODEL:-?} ($PRODUCT) build $ID"
+{ [ -z "$PRODUCT" ] || [ -z "$ID" ] || [ -z "$INCREMENTAL" ]; } && { log "no build found."; exit 1; }
+REL="${REL:-CANARY}"
+log "device: ${MODEL:-?} ($PRODUCT) $REL build $ID"
 
-# ---- 4. security patch: reuse the shared canary patch, else derive from ID ----
-# All current Pixels share the same canary patch, so an existing good pif.prop is
-# the most reliable source. Else derive YYYY-MM-05 from the 6-digit YYMMDD
-# segment in the build ID (ZP11.260618.005 -> 2026-06-05). No source.android.com.
+# ---- 4. security patch: derive from build ID YYMMDD first, else existing/now ---
 SECURITY_PATCH=""
-for _pf in "$SELF_DIR/pif.prop" "$TARGET"; do
-    [ -f "$_pf" ] || continue
-    SECURITY_PATCH=$($GREP '^SECURITY_PATCH=' "$_pf" 2>/dev/null | cut -d= -f2 | head -n1)
-    [ -n "$SECURITY_PATCH" ] && break
-done
+_seg=$(printf '%s' "$ID" | tr '.' '\n' | $GREP -E '^[0-9]{6}$' | head -n1)
+[ -n "$_seg" ] && SECURITY_PATCH="20$(echo "$_seg" | cut -c1-2)-$(echo "$_seg" | cut -c3-4)-05"
 if [ -z "$SECURITY_PATCH" ]; then
-    _seg=$(printf '%s' "$ID" | tr '.' '\n' | $GREP -E '^[0-9]{6}$' | head -n1)
-    [ -n "$_seg" ] && SECURITY_PATCH="20$(echo "$_seg" | cut -c1-2)-$(echo "$_seg" | cut -c3-4)-05"
+    for _pf in "$SELF_DIR/pif.prop" "$TARGET"; do
+        [ -f "$_pf" ] || continue
+        SECURITY_PATCH=$($GREP '^SECURITY_PATCH=' "$_pf" 2>/dev/null | cut -d= -f2 | head -n1 | tr -d '"\r')
+        [ -n "$SECURITY_PATCH" ] && break
+    done
 fi
 [ -z "$SECURITY_PATCH" ] && SECURITY_PATCH="$(date '+%Y-%m')-05"
 
 # ---- 5. emit the identity, then let engine.sh install it -------------------
-# Build fields are engine-neutral; engine_spoof_block appends Fork's defaults
-# + any overrides from nobi/spoof.conf.
-FP="google/$PRODUCT/$DEVICE:CANARY/$ID/$INCREMENTAL:user/release-keys"
+FP="google/$PRODUCT/$DEVICE:$REL/$ID/$INCREMENTAL:user/release-keys"
 TMP="$W/pif.prop"
 cat > "$TMP" <<EOF
-FINGERPRINT=$FP
 MANUFACTURER=Google
 MODEL=$MODEL
+FINGERPRINT=$FP
+BRAND=google
 PRODUCT=$PRODUCT
 DEVICE=$DEVICE
+RELEASE=$REL
+ID=$ID
+INCREMENTAL=$INCREMENTAL
+TYPE=user
+TAGS=release-keys
 SECURITY_PATCH=$SECURITY_PATCH
 DEVICE_INITIAL_SDK_INT=33
 *.build.id=$ID

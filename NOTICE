@@ -128,7 +128,7 @@ Modification disclosure (GPL-3.0 Section 5(a) & Section 6):
     https://github.com/Vagelis1608/get_the_canary_miner.
 
 
-6. Prebuilt Binary SHA-256 Checksums (v1.0.2)
+6. Prebuilt Binary SHA-256 Checksums (v1.0.3)
 ---------------------------------------------
   83c5ca09d9e86d49597a20f12832924500007e10e7c853b41b7ff63ec0070fcc  classes.dex
   42325e4f41e692236661e43c5e869b1ff0cffe8ce0d57ad12d54c19e2a538d2e  tee_classes.dex
