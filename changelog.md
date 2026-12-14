@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.2 (1002)
+
+- Fixed Play Integrity all 3 checks
+
 ## v1.0.1 (1001)
 
 - **Bootloop Guard & Early Crash Forensics (`boot_guard.sh`)**: Automatically tracks boot progress across `post-fs-data.sh` → `service.sh`, logs timestamped stage checkpoints (`boot_trace.log` / `boot_trace.prev.log`), captures `TEESimulator-RS` daemon stderr (`tee_daemon.log`), `pstore`/`last_kmsg`, SELinux `avc: denied` entries, and tombstone headers, and automatically disables the module after 2 consecutive failed boots while mirroring a redacted crash report to `/sdcard/Download/Nobi_Crash_Report_*.txt`.

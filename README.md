@@ -6,7 +6,7 @@
 
 **Hardware-grade Play Integrity suite pairing `TEESimulator-RS`, `PlayIntegrityFork`, Google CRL checks, and an offline-first WebUI.**
 
-[![Version](https://img.shields.io/badge/Version-v1.0.1-146c2e?style=for-the-badge)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases)
+[![Version](https://img.shields.io/badge/Version-v1.0.2-146c2e?style=for-the-badge)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases)
 [![Android](https://img.shields.io/badge/Android-10%20%E2%80%93%2017%20(API%2029%2B)-0b57d0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix)
 [![Root](https://img.shields.io/badge/Root-KernelSU%20%7C%20APatch%20%7C%20Magisk-394457?style=for-the-badge)](#root-managers--zygisk-support)
 [![License](https://img.shields.io/badge/License-GPL--3.0-282a2f?style=for-the-badge)](LICENSE)
@@ -98,7 +98,7 @@ Do **not** install these alongside `Nobi_Integrity_Fix` — `customize.sh` and b
 ## Installation Guide
 
 1. **Set up Zygisk**: Install and enable **Zygisk Next**, **ReZygisk**, **NeoZygisk**, or Magisk built-in Zygisk (see [Zygisk Support](#root-managers--zygisk-support)).
-2. **Download**: Grab the latest `Nobi_Integrity_Fix-v1.0.1.zip` from [**Releases**](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases).
+2. **Download**: Grab the latest `Nobi_Integrity_Fix-v1.0.2.zip` from [**Releases**](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases).
 3. **Flash in Manager**: Open your Root Manager → **Modules** → **Install from storage** → select the `.zip`. *(Conflicting modules are disabled automatically; your existing `/data/adb/tricky_store/keybox.xml` and `custom.pif.prop` are preserved on upgrades.)*
 4. **Reboot**: Restart your device so `post-fs-data.sh`, `service.sh`, and `TEESimulator-RS` initialize cleanly.
 5. **Open WebUI or Run Action**:
@@ -191,7 +191,7 @@ Running the module **Action** (or `su -c sh /data/adb/modules/tricky_store/actio
 
 1. **Target Whitelist**: Repairs missing `com.google.android.gms!`, `com.android.vending!`, `com.google.android.gsf!` entries while preserving Safe Mode.
 2. **Keybox Certificate Health**: Validates `keybox.xml`, triggers remote Cloud Shield sync if missing/invalid (when unlocked), checks Google CRL, and rotates to `keybox_backup.xml` on revocation.
-3. **Spoof Identity Matrix**: Ensures an active Pixel 6a (`bluejay`, SDK 32) or custom PIF identity and synchronizes `security_patch.txt`.
+3. **Spoof Identity Matrix**: Ensures an active Pixel Tablet (`tangorpro`, Android 17 `DP11`, SDK 33) or custom PIF identity and synchronizes `security_patch.txt`.
 4. **Keystore Interception**: Confirms `TEESimulator-RS` is alive and hooked into `keystore2`, restarting it cleanly if needed.
 5. **Service Recycling**: Purges DroidGuard/attestation caches (`as_killpi`) and primes a fresh Play Integrity check.
 
@@ -207,7 +207,7 @@ Prerequisites: Python `3.10+` and POSIX `sh`.
 # 1. Check POSIX shell syntax across all module scripts
 for f in module/*.sh module/daemon; do sh -n "$f"; done
 
-# 2. Build deterministic flashable archive (out/Nobi_Integrity_Fix-v1.0.1.zip)
+# 2. Build deterministic flashable archive (out/Nobi_Integrity_Fix-v1.0.2.zip)
 python3 build.py
 
 # 3. Verify archive CRC, POSIX modes, LF endings, and installer completeness
@@ -222,7 +222,7 @@ python3 verify.py
 
 | Symptom | Likely Cause & Fix |
 | :--- | :--- |
-| **Only `BASIC` / `DEVICE`, no `STRONG`** | • Keybox expired/revoked → open **Keybox**, tap **Check Google CRL** or **Sync Cloud Keybox Now**.<br>• Fingerprint has `DEVICE_INITIAL_SDK_INT > 32` → switch to **Google Pixel 6a (bluejay) [STRONG]** in **Profiles**.<br>• Date/clock mismatch or custom ROM hook active → verify system time is accurate and keep **Block ROM PI Spoofing** ON in **System**, then tap **Flush GMS**. |
+| **Only `BASIC` / `DEVICE`, no `STRONG`** | • Keybox expired/revoked → open **Keybox**, tap **Check Google CRL** or **Sync Cloud Keybox Now**.<br>• Fingerprint profile stale → switch to **Google Pixel Tablet (tangorpro) [STRONG]** in **Profiles**.<br>• Date/clock mismatch or custom ROM hook active → verify system time is accurate and keep **Block ROM PI Spoofing** ON in **System**, then tap **Flush GMS**. |
 | **`keystore2` shows `NOT HOOKED` in Doctor** | • Kernel `ptrace_scope` or another TrickyStore/TEESimulator module interfered → tap **Restart TEE** in Doctor or remove any competing TEE/TrickyStore modules. |
 | **Fails everything on Magisk** | • **Enforce DenyList** is ON with GMS/Play Store listed under Built-in Zygisk → turn **Enforce DenyList OFF** (use Shamiko or Zygisk Next). |
 | **GMS shows old verdict after fix** | • DroidGuard cached the previous token → tap **Flush GMS** (deep cache wipe) or **Verify Play Integrity** on the Home tab. |

@@ -68,7 +68,7 @@ fi
 
 # ── Modern Minimalist Installation UI ─────────────────────
 ui_print " "
-ui_print "╭── NOBI INTEGRITY FIX · ${VERSION:-v1.0.0} ────────"
+ui_print "╭── NOBI INTEGRITY FIX · ${VERSION:-v1.0.2} ────────"
 ui_print "│  Hardware Keystore & Strong Play Shield"
 ui_print "│  Author   : NavajyotiBayan"
 ui_print "╰─────────────────────────────────────"
@@ -231,7 +231,7 @@ ui_print "│  ✔ Root storage: tricky_store/nobi"
 # Clean obsolete unused helpers and legacy offline keybox files from prior versions
 rm -f "$MODPATH/prop_unify.sh" "$MODPATH/keybox_info.sh" "$MODPATH/keybox.xml" "$MODPATH/restore_keybox.sh" 2>/dev/null
 
-# Restore or initialize PIF (Default Pixel 6a bluejay)
+# Restore or initialize PIF (Default Pixel Tablet tangorpro baseline)
 _custom_pif_ok=0
 if [ -s "$CONFIG_DIR/custom.pif.prop" ] && \
    grep -q '^custom_pif=1' "$CONFIG_DIR/nobi/config" 2>/dev/null; then
@@ -241,10 +241,16 @@ if [ -s "$CONFIG_DIR/custom.pif.prop" ] && \
   fi
 fi
 if [ "$_custom_pif_ok" = "0" ]; then
-  if [ ! -s "$CONFIG_DIR/pif.prop" ]; then
+  if [ ! -s "$CONFIG_DIR/pif.prop" ] || \
+     grep -q 'bluejay_beta/bluejay:CANARY/ZP11\.261016\.008' "$CONFIG_DIR/pif.prop" 2>/dev/null; then
     cp -f "$MODPATH/pif_fallback_1.prop" "$CONFIG_DIR/pif.prop" 2>/dev/null
-    ui_print "│  ✔ Profile : Pixel 6a (Canary bluejay)"
+    engine_install_pif "$MODPATH/pif_fallback_1.prop" 2>/dev/null || :
+    if [ -f "$MODPATH/as_store.sh" ]; then
+      MODPATH="$MODPATH" CONFIG_DIR="$CONFIG_DIR" AS_CFG_ROOT="$CONFIG_DIR" sh "$MODPATH/as_store.sh" state-set-multi pif_model "Pixel Tablet" pif_name "Pixel Tablet (tangorpro)" >/dev/null 2>&1 || :
+    fi
+    ui_print "│  ✔ Profile : Pixel Tablet (tangorpro)"
   else
+    engine_install_pif "$CONFIG_DIR/pif.prop" 2>/dev/null || :
     ui_print "│  ✔ Profile : Retained active identity"
   fi
 fi

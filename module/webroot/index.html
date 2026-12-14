@@ -10,7 +10,7 @@
   <link rel="stylesheet" type="text/css" href="/internal/insets.css">
   <style>
     /* ==========================================================================
-       Nobi Integrity Fix — Vector-Style Material Design 3 WebUI (v1.0.1)
+       Nobi Integrity Fix — Vector-Style Material Design 3 WebUI (v1.0.2)
        KernelSU Monet (/internal/colors.css) + Edge-to-Edge (/internal/insets.css)
        ========================================================================== */
     :root {
@@ -1064,7 +1064,7 @@
       <div class="brand-col">
         <div class="brand-title">
           <span>Nobi Integrity</span>
-          <span class="pill primary" id="appVersion">v1.0.1</span>
+          <span class="pill primary" id="appVersion">v1.0.2</span>
         </div>
         <div class="brand-sub" id="deviceSubtitle">Loading system telemetry...</div>
       </div>
@@ -1158,8 +1158,8 @@
         </button>
         <button type="button" class="overview-row rpl-host" id="launchProfiles" data-open-sheet="sheetProfiles">
           <div style="min-width:0;">
-            <div class="switch-label">Identity · Profiles &amp; <span id="bentoModelVal">Pixel 6a</span> →</div>
-            <div class="switch-desc overview-sub" id="bentoProfileSrc">Pixel 6a (bluejay)</div>
+            <div class="switch-label">Identity · Profiles &amp; <span id="bentoModelVal">Pixel Tablet</span> →</div>
+            <div class="switch-desc overview-sub" id="bentoProfileSrc">Pixel Tablet (tangorpro)</div>
           </div>
           <span class="pill" id="bentoPatchPill">—</span>
         </button>
@@ -1284,7 +1284,7 @@
         <div class="card-head">
           <div>
             <h3 class="card-title">Online Canary Fetch</h3>
-            <p class="card-sub">Pixel 6a (SDK 32) is STRONG-eligible</p>
+            <p class="card-sub">Pixel Tablet (tangorpro, SDK 33) baseline passes all 3</p>
           </div>
           <span class="pill primary" id="tagOnlineStatus">—</span>
         </div>
@@ -1292,7 +1292,8 @@
         <div class="field-stack">
           <div style="display:flex;gap:8px;align-items:center;">
             <select class="field field-sel" id="selOnlineProfile" style="flex:1;">
-              <option value="bluejay">Google Pixel 6a (bluejay) [STRONG]</option>
+              <option value="tangorpro">Google Pixel Tablet (tangorpro) [STRONG]</option>
+              <option value="bluejay">Google Pixel 6a (bluejay)</option>
               <option value="oriole">Google Pixel 6 (oriole)</option>
               <option value="raven">Google Pixel 6 Pro (raven)</option>
               <option value="panther">Google Pixel 7 (panther)</option>
@@ -1340,16 +1341,16 @@
         <div id="pifFormFields" class="field-stack">
           <div class="field-row">
             <div class="fld-wrap"><input type="text" class="field" id="pifMfgInput" placeholder="Google"><span class="field-lbl">MANUFACTURER</span></div>
-            <div class="fld-wrap"><input type="text" class="field" id="pifModelInput" placeholder="Pixel 6a"><span class="field-lbl">MODEL</span></div>
+            <div class="fld-wrap"><input type="text" class="field" id="pifModelInput" placeholder="Pixel Tablet"><span class="field-lbl">MODEL</span></div>
           </div>
           <div class="field-row">
-            <div class="fld-wrap"><input type="text" class="field" id="pifProductInput" placeholder="bluejay_beta"><span class="field-lbl">PRODUCT</span></div>
-            <div class="fld-wrap"><input type="text" class="field" id="pifDeviceInput" placeholder="bluejay"><span class="field-lbl">DEVICE</span></div>
+            <div class="fld-wrap"><input type="text" class="field" id="pifProductInput" placeholder="tangorpro_beta"><span class="field-lbl">PRODUCT</span></div>
+            <div class="fld-wrap"><input type="text" class="field" id="pifDeviceInput" placeholder="tangorpro"><span class="field-lbl">DEVICE</span></div>
           </div>
-          <div class="fld-wrap"><input type="text" class="field mono" id="pifFpInput" placeholder="google/bluejay_beta/..."><span class="field-lbl">FINGERPRINT</span></div>
+          <div class="fld-wrap"><input type="text" class="field mono" id="pifFpInput" placeholder="google/tangorpro_beta/..."><span class="field-lbl">FINGERPRINT</span></div>
           <div class="field-row">
             <div class="fld-wrap"><input type="text" class="field mono" id="pifPatchInput" placeholder="2026-11-05"><span class="field-lbl">SECURITY_PATCH</span></div>
-            <div class="fld-wrap"><input type="text" class="field mono" id="pifSdkInput" placeholder="32"><span class="field-lbl">INITIAL_SDK_INT</span></div>
+            <div class="fld-wrap"><input type="text" class="field mono" id="pifSdkInput" placeholder="33"><span class="field-lbl">INITIAL_SDK_INT</span></div>
           </div>
         </div>
 
@@ -1362,7 +1363,7 @@
 
         <div class="btn-row" style="margin-top:12px;">
           <button type="button" class="btn btn-primary rpl-host" id="btnApplyCustomPif">Apply &amp; Flush GMS</button>
-          <button type="button" class="btn btn-outlined rpl-host" id="btnResetDefaultPif">Pixel 6a Baseline</button>
+          <button type="button" class="btn btn-outlined rpl-host" id="btnResetDefaultPif">Pixel Tablet Baseline</button>
         </div>
       </div>
 
@@ -1611,7 +1612,7 @@
       <div class="card">
         <div class="card-head" style="margin-bottom:6px;">
           <div>
-            <h3 class="card-title">Nobi Integrity Fix · v1.0.1</h3>
+            <h3 class="card-title">Nobi Integrity Fix · v1.0.2</h3>
             <p class="card-sub">Maintained by NavajyotiBayan · GPL-3.0</p>
           </div>
           <span class="pill ok">Open Source</span>

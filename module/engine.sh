@@ -21,22 +21,12 @@ engine_pif_targets() {
 }
 
 # STRONG spoof defaults, in this engine's naming (Fork uses numeric 1/0).
-#   spoofProvider=0        leave the keystore provider alone — TEESimulator
+#   spoofProvider=0        leave the keystore provider alone — TEESimulator-RS
 #                          supplies the hardware-attested one STRONG needs.
-#   spoofVendingFinger=1   Play Store build spoof.
-# Any of these can be overridden per-key from the WebUI Advanced tab, which
-# writes `key=value` lines into /data/adb/tricky_store/nobi/spoof.conf. Some wallet /
-# banking apps only pass with a flag flipped (e.g. spoofProps=0 on a Poco F8
-# Pro). engine_enforce_spoof re-applies these on every boot/hourly pass, so an
-# override in spoof.conf survives — without it a flipped flag would silently
-# revert an hour after boot.
+#   spoofVendingFinger=1   Play Store build spoof (Android 13+, off on SDK <=32).
+# Any key can still be overridden via WebUI System -> nobi/spoof.conf, and
+# engine_enforce_spoof re-applies these across boot and refresh cycles.
 engine_spoof_defaults() {
-    # spoofVendingFinger spoofs the Play Store (Vending) fingerprint. On Android
-    # 10–12L (device's REAL sdk ≤ 32) it breaks Play Integrity / GMS instead of
-    # helping — Nobi_Integrity_Fix wouldn't pass there — so it defaults OFF on those
-    # releases; on Android 13+ (sdk 33+) it stays ON, it's part of reaching STRONG.
-    # Keyed on the real android version, never the spoofed one. spoof.conf can still
-    # override it per device (WebUI Advanced tab).
     _svf=1
     _sdk=$(getprop ro.build.version.sdk 2>/dev/null)
     case "$_sdk" in ''|*[!0-9]*) : ;; *) [ "$_sdk" -le 32 ] && _svf=0 ;; esac
@@ -121,13 +111,50 @@ engine_install_pif() {
     if grep -qE '^[[:space:]]*#?[[:space:]]*\*(api_level|\.build\.id)=' "$MODPATH/pif.prop" 2>/dev/null \
        || grep -qE '^[[:space:]]*ro\.build\.fingerprint=[^[:space:]]' "$MODPATH/pif.prop" 2>/dev/null; then
         cp -f "$MODPATH/pif.prop" "$MODPATH/custom.pif.prop" 2>/dev/null
+    elif grep -q '^FINGERPRINT=[^/[:space:]]*/[^/[:space:]]*/[^:[:space:]]*:[^/[:space:]]*/[^/[:space:]]*/[^:[:space:]]*:[^/[:space:]]*/' "$MODPATH/pif.prop" 2>/dev/null; then
+        # Expand minimal 7-key .pif.prop (e.g. Form Mode or bundled profiles) into the
+        # clean wildcard custom.pif.prop layout directly without migrate.sh's legacy
+        # ro.board.first_api_level=32 rewrite.
+        _fp=$(grep -m1 '^FINGERPRINT=' "$MODPATH/pif.prop" | cut -d= -f2- | tr -d '"\r')
+        _mfg=$(grep -m1 '^MANUFACTURER=' "$MODPATH/pif.prop" | cut -d= -f2- | tr -d '"\r')
+        _mdl=$(grep -m1 '^MODEL=' "$MODPATH/pif.prop" | cut -d= -f2- | tr -d '"\r')
+        _sp=$(grep -m1 '^SECURITY_PATCH=' "$MODPATH/pif.prop" | cut -d= -f2- | tr -d '"\r')
+        _sdk=$(grep -m1 '^DEVICE_INITIAL_SDK_INT=' "$MODPATH/pif.prop" | cut -d= -f2- | tr -d '"\r')
+        _f1=${_fp%%:*}; _rest=${_fp#*:}; _f2=${_rest%%:*}; _f3=${_rest#*:}
+        _brand=${_f1%%/*}; _t=${_f1#*/}; _prod=${_t%%/*}; _dev=${_t#*/}
+        _rel=${_f2%%/*}; _t2=${_f2#*/}; _id=${_t2%%/*}; _inc=${_t2#*/}
+        _type=${_f3%%/*}; _tags=${_f3#*/}
+        _sdk=${_sdk:-33}
+        {
+            echo "# Build Fields"
+            [ -n "$_mfg" ] && echo "MANUFACTURER=$_mfg"
+            [ -n "$_mdl" ] && echo "MODEL=$_mdl"
+            echo "FINGERPRINT=$_fp"
+            echo "BRAND=$_brand"
+            echo "PRODUCT=$_prod"
+            echo "DEVICE=$_dev"
+            echo "RELEASE=$_rel"
+            echo "ID=$_id"
+            echo "INCREMENTAL=$_inc"
+            echo "TYPE=$_type"
+            echo "TAGS=$_tags"
+            [ -n "$_sp" ] && echo "SECURITY_PATCH=$_sp"
+            echo "DEVICE_INITIAL_SDK_INT=$_sdk"
+            echo ""
+            echo "# System Properties"
+            echo "*.build.id=$_id"
+            [ -n "$_sp" ] && echo "*.security_patch=$_sp"
+            echo "*api_level=$_sdk"
+            echo ""
+            echo "# Advanced Settings"
+            engine_spoof_block
+            echo "verboseLogs=0"
+        } > "$MODPATH/custom.pif.prop" 2>/dev/null
     else
         sh "$MODPATH/migrate.sh" -i -a "$MODPATH/pif.prop" >/dev/null 2>&1
     fi
     [ -s "$MODPATH/custom.pif.prop" ] || return 1
-    # migrate.sh writes spoofProvider=1 / spoofVendingFinger=0, a WEAK config
-    # that breaks STRONG. Enforce here so every caller is correct without
-    # needing its own enforce step.
+    # Enforce v1.0.2 spoof flags + any user overrides from spoof.conf cleanly.
     engine_enforce_spoof
     return 0
 }

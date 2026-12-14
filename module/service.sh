@@ -457,9 +457,7 @@ fi
                 engine_autopif 2>&1 | log -t "Nobi_Integrity_Fix-hourly"
             fi
             [ -f "$MODDIR/sync_patch.sh" ] && sh "$MODDIR/sync_patch.sh" 2>&1 | log -t "Nobi_Integrity_Fix-hourly"
-            # upstream's fetcher resets these to a WEAK config (Fork's
-            # migrate.sh writes spoofProvider=1 / spoofVendingFinger=0), which
-            # would silently drop the verdict an hour after boot.
+            # Ensure v1.0.2 spoof flags stay applied after any upstream fetch.
             engine_enforce_spoof
         fi
         if ! as_on custom_keybox && as_on auto_keybox && [ -s "$MODDIR/keybox_fetch.sh" ]; then

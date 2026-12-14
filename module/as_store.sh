@@ -74,8 +74,8 @@ EOF
     fi
     if [ ! -f "$AS_STATE" ]; then
         cat << 'EOF' > "$AS_STATE"
-pif_model=Pixel 6a
-pif_name=Pixel 6a (bluejay)
+pif_model=Pixel Tablet
+pif_name=Pixel Tablet (tangorpro)
 keybox_name=Nobi Cloud Shield
 EOF
     fi

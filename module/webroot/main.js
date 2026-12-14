@@ -1,5 +1,5 @@
 /**
- * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.1)
+ * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.2)
  * KernelSU Wallpaper Monet (/internal/colors.css), Edge-to-Edge Insets & Offline-First Controls
  */
 
@@ -44,7 +44,7 @@
   };
 
   var DEVICE_LABELS = {
-    bluejay: "Google Pixel 6a (bluejay) [STRONG]",
+    bluejay: "Google Pixel 6a (bluejay)",
     oriole: "Google Pixel 6 (oriole)",
     raven: "Google Pixel 6 Pro (raven)",
     panther: "Google Pixel 7 (panther)",
@@ -68,7 +68,7 @@
     kodiak: "Google Pixel 11 Pro XL (kodiak)",
     yogi: "Google Pixel 11 Pro Fold (yogi)",
     felix: "Google Pixel Fold (felix)",
-    tangorpro: "Google Pixel Tablet (tangorpro)"
+    tangorpro: "Google Pixel Tablet (tangorpro) [STRONG]"
   };
 
   var SPOOF_KEYS = [
@@ -1219,7 +1219,7 @@
 
     var patch = fields.SECURITY_PATCH || fields["*.security_patch"] || "";
     var sdkNum = parseInt(fields.DEVICE_INITIAL_SDK_INT || "0", 10);
-    var sdkTag = sdkNum ? (sdkNum <= 32 ? " · STRONG-ready" : " · DEVICE-tier (SDK " + sdkNum + ")") : "";
+    var sdkTag = (fields.DEVICE === "tangorpro") ? " · STRONG-ready" : (sdkNum ? (sdkNum <= 32 ? " · SDK " + sdkNum : " · DEVICE-tier (SDK " + sdkNum + ")") : "");
     if (dom.bentoPatchPill && patch) dom.bentoPatchPill.textContent = patch;
     if (dom.bentoModelVal && fields.MODEL) dom.bentoModelVal.textContent = fields.MODEL;
     if (dom.tagOnlineStatus && fields.DEVICE) dom.tagOnlineStatus.textContent = fields.DEVICE + (sdkNum ? " (SDK " + sdkNum + ")" : "");
@@ -1833,7 +1833,7 @@
               var opt = document.createElement("option");
               opt.value = d;
               opt.textContent = DEVICE_LABELS[d] || ("Pixel Canary (" + d + ")");
-              if (d === "bluejay") opt.selected = true;
+              if (d === "tangorpro") opt.selected = true;
               dom.selOnlineProfile.appendChild(opt);
             });
             showToast("Loaded " + devs.length + " Canary profiles");
@@ -1893,10 +1893,10 @@
         });
         list.forEach(function (p) {
           var opt = document.createElement("option");
-          var tierTag = (p.device === "bluejay" || (p.id && p.id.indexOf("pixel_6a") !== -1)) ? " [STRONG]" : " [DEVICE]";
+          var tierTag = (p.device === "tangorpro" || (p.id && p.id.indexOf("pixel_tablet") !== -1)) ? " [STRONG]" : " [DEVICE]";
           opt.value = p.file;
           opt.textContent = (p.manufacturer ? p.manufacturer + " " : "") + (p.model || p.id) + (p.patch ? " · " + p.patch : "") + tierTag;
-          if (p.device === "bluejay") opt.selected = true;
+          if (p.device === "tangorpro") opt.selected = true;
           dom.selLocalPreset.appendChild(opt);
         });
       } catch (e) {
@@ -1922,6 +1922,59 @@
     });
   }
 
+  function buildFormPifPayload() {
+    var mfg = (dom.pifMfgInput ? dom.pifMfgInput.value.trim() : "") || "Google";
+    var mdl = (dom.pifModelInput ? dom.pifModelInput.value.trim() : "") || "Pixel Tablet";
+    var prod = (dom.pifProductInput ? dom.pifProductInput.value.trim() : "") || "tangorpro_beta";
+    var dev = (dom.pifDeviceInput ? dom.pifDeviceInput.value.trim() : "") || "tangorpro";
+    var fp = dom.pifFpInput ? dom.pifFpInput.value.trim() : "";
+    var patch = (dom.pifPatchInput ? dom.pifPatchInput.value.trim() : "") || "2026-11-05";
+    var sdk = (dom.pifSdkInput ? dom.pifSdkInput.value.trim() : "") || "33";
+    if (!fp) return "";
+
+    var brand = "google", rel = "17", id = "DP11.261109.008.A1", inc = "17161117", type = "user", tags = "release-keys";
+    var fpParts = fp.split(":");
+    if (fpParts.length >= 3) {
+      var p1 = fpParts[0].split("/");
+      if (p1.length >= 3) { brand = p1[0] || brand; prod = p1[1] || prod; dev = p1[2] || dev; }
+      var p2 = fpParts[1].split("/");
+      if (p2.length >= 3) { rel = p2[0] || rel; id = p2[1] || id; inc = p2[2] || inc; }
+      var p3 = fpParts[2].split("/");
+      if (p3.length >= 2) { type = p3[0] || type; tags = p3[1] || tags; }
+    }
+    var sf = state.spoofFlags || DEFAULT_SPOOF_FLAGS;
+    return [
+      "# Build Fields",
+      "MANUFACTURER=" + mfg,
+      "MODEL=" + mdl,
+      "FINGERPRINT=" + fp,
+      "BRAND=" + brand,
+      "PRODUCT=" + prod,
+      "DEVICE=" + dev,
+      "RELEASE=" + rel,
+      "ID=" + id,
+      "INCREMENTAL=" + inc,
+      "TYPE=" + type,
+      "TAGS=" + tags,
+      "SECURITY_PATCH=" + patch,
+      "DEVICE_INITIAL_SDK_INT=" + sdk,
+      "",
+      "# System Properties",
+      "*.build.id=" + id,
+      "*.security_patch=" + patch,
+      "*api_level=" + sdk,
+      "",
+      "# Advanced Settings",
+      "spoofBuild=" + (sf.spoofBuild || DEFAULT_SPOOF_FLAGS.spoofBuild),
+      "spoofProps=" + (sf.spoofProps || DEFAULT_SPOOF_FLAGS.spoofProps),
+      "spoofProvider=" + (sf.spoofProvider || DEFAULT_SPOOF_FLAGS.spoofProvider),
+      "spoofSignature=" + (sf.spoofSignature || DEFAULT_SPOOF_FLAGS.spoofSignature),
+      "spoofVendingFinger=" + (sf.spoofVendingFinger || DEFAULT_SPOOF_FLAGS.spoofVendingFinger),
+      "spoofVendingSdk=" + (sf.spoofVendingSdk || DEFAULT_SPOOF_FLAGS.spoofVendingSdk),
+      "verboseLogs=0"
+    ].join("\n");
+  }
+
   if (dom.btnToggleRaw) {
     dom.btnToggleRaw.addEventListener("click", function () {
       if (!dom.pifRawContainer || !dom.pifFormFields) return;
@@ -1931,43 +1984,31 @@
       dom.btnToggleRaw.classList.toggle("active", showRaw);
       dom.btnToggleRaw.textContent = showRaw ? "Form Mode" : "Raw Mode";
       if (showRaw && dom.pifRawInput) {
-        dom.pifRawInput.value = [
-          "MANUFACTURER=" + (dom.pifMfgInput ? dom.pifMfgInput.value : "Google"),
-          "MODEL=" + (dom.pifModelInput ? dom.pifModelInput.value : "Pixel 6a"),
-          "PRODUCT=" + (dom.pifProductInput ? dom.pifProductInput.value : "bluejay_beta"),
-          "DEVICE=" + (dom.pifDeviceInput ? dom.pifDeviceInput.value : "bluejay"),
-          "FINGERPRINT=" + (dom.pifFpInput ? dom.pifFpInput.value : ""),
-          "SECURITY_PATCH=" + (dom.pifPatchInput ? dom.pifPatchInput.value : "2026-11-05"),
-          "DEVICE_INITIAL_SDK_INT=" + (dom.pifSdkInput ? dom.pifSdkInput.value : "32")
-        ].join("\n");
+        var built = buildFormPifPayload();
+        if (built) dom.pifRawInput.value = built;
       }
     });
   }
   if (dom.btnResetDefaultPif) {
     dom.btnResetDefaultPif.addEventListener("click", function () {
       if (dom.pifMfgInput) dom.pifMfgInput.value = "Google";
-      if (dom.pifModelInput) dom.pifModelInput.value = "Pixel 6a";
-      if (dom.pifProductInput) dom.pifProductInput.value = "bluejay_beta";
-      if (dom.pifDeviceInput) dom.pifDeviceInput.value = "bluejay";
-      if (dom.pifFpInput) dom.pifFpInput.value = "google/bluejay_beta/bluejay:CANARY/ZP11.261016.008/16754936:user/release-keys";
+      if (dom.pifModelInput) dom.pifModelInput.value = "Pixel Tablet";
+      if (dom.pifProductInput) dom.pifProductInput.value = "tangorpro_beta";
+      if (dom.pifDeviceInput) dom.pifDeviceInput.value = "tangorpro";
+      if (dom.pifFpInput) dom.pifFpInput.value = "google/tangorpro_beta/tangorpro:17/DP11.261109.008.A1/17161117:user/release-keys";
       if (dom.pifPatchInput) dom.pifPatchInput.value = "2026-11-05";
-      if (dom.pifSdkInput) dom.pifSdkInput.value = "32";
-      showToast("Filled Pixel 6a baseline");
+      if (dom.pifSdkInput) dom.pifSdkInput.value = "33";
+      if (dom.pifRawInput) {
+        dom.pifRawInput.value = buildFormPifPayload();
+      }
+      showToast("Filled Pixel Tablet baseline");
     });
   }
   if (dom.btnApplyCustomPif) {
     dom.btnApplyCustomPif.addEventListener("click", function () {
       runAction(dom.btnApplyCustomPif, "Applying...", function () {
         var useRaw = dom.pifRawContainer && dom.pifRawContainer.style.display !== "none";
-        var content = useRaw ? (dom.pifRawInput ? dom.pifRawInput.value.trim() : "") : [
-          "MANUFACTURER=" + (dom.pifMfgInput ? dom.pifMfgInput.value.trim() : "Google"),
-          "MODEL=" + (dom.pifModelInput ? dom.pifModelInput.value.trim() : "Pixel 6a"),
-          "PRODUCT=" + (dom.pifProductInput ? dom.pifProductInput.value.trim() : "bluejay_beta"),
-          "DEVICE=" + (dom.pifDeviceInput ? dom.pifDeviceInput.value.trim() : "bluejay"),
-          "FINGERPRINT=" + (dom.pifFpInput ? dom.pifFpInput.value.trim() : ""),
-          "SECURITY_PATCH=" + (dom.pifPatchInput ? dom.pifPatchInput.value.trim() : "2026-11-05"),
-          "DEVICE_INITIAL_SDK_INT=" + (dom.pifSdkInput ? dom.pifSdkInput.value.trim() : "32")
-        ].join("\n");
+        var content = useRaw ? (dom.pifRawInput ? dom.pifRawInput.value.trim() : "") : buildFormPifPayload();
         if (!content) { showToast("Enter fingerprint fields first", "warn"); return; }
         showToast("Applying custom fingerprint...", "spin");
         var tmpPath = CFG + "/nobi/tmp/custom_input.pif.prop";
@@ -2298,7 +2339,7 @@
     applyAppearance(state.theme, state.palette);
     setBootSkeleton(true);
     var stopSkel = function () { setBootSkeleton(false); };
-    logToTerminal("Nobi Integrity Fix v1.0.1 initialized.", "ok");
+    logToTerminal("Nobi Integrity Fix v1.0.2 initialized.", "ok");
 
     if (typeof ksu !== "undefined" && ksu.exec) {
       refreshAll().then(stopSkel, stopSkel);

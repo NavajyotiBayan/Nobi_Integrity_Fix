@@ -1,7 +1,28 @@
+# Build Fields
 MANUFACTURER=Google
-MODEL=Pixel 6a
-FINGERPRINT=google/bluejay_beta/bluejay:CANARY/ZP11.261016.008/16754936:user/release-keys
-PRODUCT=bluejay_beta
-DEVICE=bluejay
+MODEL=Pixel Tablet
+FINGERPRINT=google/tangorpro_beta/tangorpro:17/DP11.261109.008.A1/17161117:user/release-keys
+BRAND=google
+PRODUCT=tangorpro_beta
+DEVICE=tangorpro
+RELEASE=17
+ID=DP11.261109.008.A1
+INCREMENTAL=17161117
+TYPE=user
+TAGS=release-keys
 SECURITY_PATCH=2026-11-05
-DEVICE_INITIAL_SDK_INT=32
+DEVICE_INITIAL_SDK_INT=33
+
+# System Properties
+*.build.id=DP11.261109.008.A1
+*.security_patch=2026-11-05
+*api_level=33
+
+# Advanced Settings
+spoofBuild=1
+spoofProps=1
+spoofProvider=0
+spoofSignature=0
+verboseLogs=0
+spoofVendingFinger=1
+spoofVendingSdk=0

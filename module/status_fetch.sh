@@ -37,7 +37,7 @@ fi
 # Reset mode: static neutral description (used when status_indicator=0)
 if [ "$MODE" = "reset" ]; then
     _ver=$(grep -m1 '^version=' "$PROP" 2>/dev/null | cut -d= -f2-)
-    _write_desc "description=TEE Keybox & PIF Pipeline (${_ver:-v1.0.0}) · Tap Action to inspect"
+    _write_desc "description=TEE Keybox & PIF Pipeline (${_ver:-v1.0.2}) · Tap Action to inspect"
     exit 0
 fi
 

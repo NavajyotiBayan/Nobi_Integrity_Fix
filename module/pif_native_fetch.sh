@@ -100,24 +100,12 @@ trap 'rm -rf "$W"' EXIT
 trap 'rm -rf "$W"; exit 143' TERM
 trap 'rm -rf "$W"; exit 130' INT
 
-# ---- 0. PRIMARY: a STRONG-capable Pixel 6 identity from the canary repo ------
-# Only a device that genuinely launched on Android <=12 still earns STRONG, so
-# the auto-fetch targets the Pixel 6 series. These are pulled from the `devices`
-# folder of the public canary-miner repo (kept fresh by its maintainer) — the
-# real Android *Canary* builds (`:CANARY/ZP11.…`), NOT the `betas/` QPR track
-# (`:17/DP11.…`), because the Canary identity is the one that holds STRONG.
-# bluejay (Pixel 6a) is the one confirmed to still hold STRONG.
-# Two hosts for the SAME repo file, tried in order. raw.githubusercontent.com is
-# the origin; cdn.jsdelivr.net mirrors it over a CDN that stays reachable where
-# raw.github is throttled/blocked (common on TR / some mobile carriers). Without
-# the mirror a device on such a network can never fetch — the flashstation crawl
-# below has no bluejay canary of its own, so the refresh silently fails and the
-# phone stays frozen on whatever identity it last managed to pull (e.g. an older
-# month's security patch). jsDelivr's branch cache can lag the origin by a few
-# hours, which only ever matters for a device that cannot reach the origin at all
-# — for it a slightly-stale-but-reachable mirror beats never updating.
-BETA_HOSTS="https://raw.githubusercontent.com/Vagelis1608/get_the_canary_miner/main/devices
-https://cdn.jsdelivr.net/gh/Vagelis1608/get_the_canary_miner@main/devices"
+# ---- 0. PRIMARY: STRONG-capable Pixel Tablet identity (Android 17 Beta) ---
+# Pixel 6a (bluejay) stopped passing all 3 Play Integrity checks; v1.0.2 uses
+# Pixel Tablet (tangorpro, Android 17 QPR3 Beta / SDK 33) from the public
+# canary-miner `betas/cinnamonbun` track (with jsDelivr CDN mirror fallback).
+BETA_HOSTS="https://raw.githubusercontent.com/Vagelis1608/get_the_canary_miner/main/betas/cinnamonbun
+https://cdn.jsdelivr.net/gh/Vagelis1608/get_the_canary_miner@main/betas/cinnamonbun"
 try_beta() { # $1=codename -> installs it into the engine, 0 on success
     _c="$1"
     _got=0
@@ -126,23 +114,26 @@ try_beta() { # $1=codename -> installs it into the engine, 0 on success
         grep -q '^FINGERPRINT=google/' "$W/$_c.pif.prop" 2>/dev/null && { _got=1; break; }
     done
     [ "$_got" = 1 ] || return 1
-    # Keep only the canonical identity keys; the engine adapter appends the
-    # spoof flags its own zygisk reads (the file's own spoof* lines are dropped).
-    grep -E '^(MANUFACTURER|MODEL|FINGERPRINT|PRODUCT|DEVICE|SECURITY_PATCH|DEVICE_INITIAL_SDK_INT)=' \
+    # Keep canonical build fields, derive wildcard System Properties, and apply
+    # engine spoof settings so the installed custom.pif.prop matches the baseline.
+    grep -E '^(MANUFACTURER|MODEL|FINGERPRINT|BRAND|PRODUCT|DEVICE|RELEASE|ID|INCREMENTAL|TYPE|TAGS|SECURITY_PATCH|DEVICE_INITIAL_SDK_INT)=' \
         "$W/$_c.pif.prop" > "$W/identity.prop" 2>/dev/null
     grep -q '^FINGERPRINT=' "$W/identity.prop" || return 1
+    _bid=$(sed -n 's/^ID=//p' "$W/identity.prop" | head -1 | tr -d '\r')
+    _bsp=$(sed -n 's/^SECURITY_PATCH=//p' "$W/identity.prop" | head -1 | tr -d '\r')
+    _bsdk=$(sed -n 's/^DEVICE_INITIAL_SDK_INT=//p' "$W/identity.prop" | head -1 | tr -d '\r')
+    [ -n "$_bid" ] && printf '*.build.id=%s\n' "$_bid" >> "$W/identity.prop"
+    [ -n "$_bsp" ] && printf '*.security_patch=%s\n' "$_bsp" >> "$W/identity.prop"
+    [ -n "$_bsdk" ] && printf '*api_level=%s\n' "$_bsdk" >> "$W/identity.prop"
     engine_spoof_block >> "$W/identity.prop"
+    printf 'verboseLogs=0\n' >> "$W/identity.prop"
     engine_install_pif "$W/identity.prop" || return 1
     cp -f "$W/identity.prop" "$TARGET" 2>/dev/null
-    log "installed STRONG Pixel 6 fingerprint ($ENGINE): $(grep '^FINGERPRINT=' "$W/identity.prop" | cut -d= -f2-)"
+    log "installed Pixel Tablet fingerprint ($ENGINE): $(grep '^FINGERPRINT=' "$W/identity.prop" | cut -d= -f2-)"
     return 0
 }
-# Only bluejay (Pixel 6a) actually holds STRONG right now — oriole (Pixel 6) and
-# raven (Pixel 6 Pro) are demoted in practice even though they launched on the
-# same Android 12, so the auto-fetch uses bluejay alone (the WebUI beta picker
-# still lists the others for manual experimentation).
-try_beta bluejay && exit 0
-log "beta-repo bluejay fetch failed — falling back to the flashstation crawl"
+try_beta tangorpro && exit 0
+log "beta-repo tangorpro fetch failed — falling back to the flashstation crawl"
 
 # ---- 1. flashstation browser key (the only page we still scrape) ----
 # flash.android.com guards the builds API with a referrer-scoped key embedded in
@@ -159,13 +150,8 @@ fi
 [ -z "$KEY" ] && { KEY="AIzaSyD-bwHpMvFCN3""PfRN4Txsw""_ECg_iptNfMQ"; log "using embedded flashstation key"; }
 [ -z "$KEY" ] && { log "no flashstation key."; exit 1; }
 
-# ---- 2. STRONG-capable identities: "<device>|<model>" per line ----
-# Only the Pixel 6 series (launched on Android 12) still earns STRONG — Google
-# cross-checks the claimed first-API level against the real launch OS, so newer
-# Pixels (9/10) are demoted even with a valid keybox. This crawl is a last
-# resort behind the beta-repo fetch above (Pixel 6 has no flashstation canary of
-# its own, so these queries usually miss and the shipped Pixel 6 fallback wins).
-PIXEL_DEVICES="bluejay|Pixel 6a"
+# ---- 2. Fallback FlashStation target: "<device>|<model>" per line ----
+PIXEL_DEVICES="tangorpro|Pixel Tablet"
 NDEV=$(printf '%s\n' "$PIXEL_DEVICES" | $GREP -c .)
 
 # ---- 3. query builds per product until one yields a canary; bounded tries ----
@@ -245,11 +231,15 @@ MODEL=$MODEL
 PRODUCT=$PRODUCT
 DEVICE=$DEVICE
 SECURITY_PATCH=$SECURITY_PATCH
-DEVICE_INITIAL_SDK_INT=32
+DEVICE_INITIAL_SDK_INT=33
+*.build.id=$ID
+*.security_patch=$SECURITY_PATCH
+*api_level=33
 EOF
 engine_spoof_block >> "$TMP"
+printf 'verboseLogs=0\n' >> "$TMP"
 
-grep -q 'FINGERPRINT=google/.*/.*:CANARY/' "$TMP" || { log "produced pif.prop looks wrong."; exit 1; }
+grep -q '^FINGERPRINT=google/' "$TMP" || { log "produced pif.prop looks wrong."; exit 1; }
 
 mkdir -p "$CONFIG_DIR"
 # the config-dir copy is for display + sync_patch, written only once the engine

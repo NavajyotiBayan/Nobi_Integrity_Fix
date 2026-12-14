@@ -18,17 +18,15 @@ esac
 [ -z "$MODPATH" ] && MODPATH="$PWD"
 [ -f "$MODPATH/as_store.sh" ] && . "$MODPATH/as_store.sh"
 
-# The `devices` folder holds the real Android *Canary* builds (`:CANARY/ZP11.…`),
-# which are the identities that actually hold STRONG. The `betas/<track>` folder
-# is the QPR beta track (`:17/DP11.…`) — a different, weaker build — so the
-# picker points here, matching the auto-fetch in pif_native_fetch.sh.
-API="https://api.github.com/repos/Vagelis1608/get_the_canary_miner/contents/devices"
-RAW="https://raw.githubusercontent.com/Vagelis1608/get_the_canary_miner/main/devices"
+# Point to the public `betas/cinnamonbun` track (Android 17 QPR3 Beta, incl.
+# Pixel Tablet `tangorpro` `DP11...` STRONG-passing baseline).
+API="https://api.github.com/repos/Vagelis1608/get_the_canary_miner/contents/betas/cinnamonbun"
+RAW="https://raw.githubusercontent.com/Vagelis1608/get_the_canary_miner/main/betas/cinnamonbun"
 # CDN mirror of the same repo. raw.githubusercontent.com is throttled/blocked on
 # some carriers (notably TR), where the download would fail even though api.github
 # (the `list` host) still answers — so the picker shows devices but fetching one
 # dies. jsDelivr stays reachable there; the `get` path falls back to it.
-CDN="https://cdn.jsdelivr.net/gh/Vagelis1608/get_the_canary_miner@main/devices"
+CDN="https://cdn.jsdelivr.net/gh/Vagelis1608/get_the_canary_miner@main/betas/cinnamonbun"
 
 BB=""
 for bb in /data/adb/magisk/busybox /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox \
@@ -67,7 +65,7 @@ case "${1:-}" in
         if [ -n "$_out" ]; then
             printf '%s\n' "$_out"
         else
-            for _d in bluejay oriole raven panther cheetah lynx shiba husky akita tokay caiman komodo comet tegu frankel blazer mustang rango stallion cubs grizzly kodiak yogi felix tangorpro; do
+            for _d in tangorpro bluejay oriole raven panther cheetah lynx shiba husky akita tokay caiman komodo comet tegu frankel blazer mustang rango stallion cubs grizzly kodiak yogi felix; do
                 echo "$_d"
             done
         fi
@@ -86,8 +84,10 @@ case "${1:-}" in
         if ! grep -q '^FINGERPRINT=' "$_tmp" 2>/dev/null; then
             echo "ERR: not a fingerprint file"; rm -f "$_tmp"; exit 1
         fi
-        # import_pif.sh applies the STRONG flags, sets custom_pif / pif_name /
-        # pif_model and prints OK / ERR. pif_name becomes "<code>.pif.prop".
+        grep -E '^(MANUFACTURER|MODEL|FINGERPRINT|BRAND|PRODUCT|DEVICE|RELEASE|ID|INCREMENTAL|TYPE|TAGS|SECURITY_PATCH|DEVICE_INITIAL_SDK_INT)=' "$_tmp" > "${_tmp}.clean" 2>/dev/null
+        [ -s "${_tmp}.clean" ] && mv -f "${_tmp}.clean" "$_tmp" || rm -f "${_tmp}.clean"
+        # engine_install_pif expands clean Build Fields into wildcard System
+        # Properties (*.build.id / *.security_patch / *api_level) + STRONG flags.
         sh "$MODPATH/import_pif.sh" "$_tmp"
         _rc=$?
         rm -f "$_tmp"
