@@ -10,7 +10,7 @@
   <link rel="stylesheet" type="text/css" href="/internal/insets.css">
   <style>
     /* ==========================================================================
-       Nobi Integrity Fix — Vector-Style Material Design 3 WebUI (v1.0.4)
+       Nobi Integrity Fix — Vector-Style Material Design 3 WebUI (v1.0.5)
        KernelSU Monet (/internal/colors.css) + Edge-to-Edge (/internal/insets.css)
        ========================================================================== */
     :root {
@@ -1064,7 +1064,7 @@
       <div class="brand-col">
         <div class="brand-title">
           <span>Nobi Integrity</span>
-          <span class="pill primary" id="appVersion">v1.0.4</span>
+          <span class="pill primary" id="appVersion">v1.0.5</span>
         </div>
         <div class="brand-sub" id="deviceSubtitle">Loading system telemetry...</div>
       </div>
@@ -1284,7 +1284,7 @@
         <div class="card-head">
           <div>
             <h3 class="card-title">Online Canary Fetch</h3>
-            <p class="card-sub">Pixel Tablet (tangorpro, SDK 33) baseline passes all 3</p>
+            <p class="card-sub">Scan &amp; pick live Canary profiles (tangorpro passes all 3)</p>
           </div>
           <span class="pill primary" id="tagOnlineStatus">—</span>
         </div>
@@ -1293,6 +1293,7 @@
           <div style="display:flex;gap:8px;align-items:center;">
             <select class="field field-sel" id="selOnlineProfile" style="flex:1;">
               <option value="tangorpro">Google Pixel Tablet (tangorpro) [STRONG]</option>
+              <option value="grizzly">Google Pixel 11 Pro (grizzly)</option>
               <option value="bluejay">Google Pixel 6a (bluejay)</option>
               <option value="oriole">Google Pixel 6 (oriole)</option>
               <option value="raven">Google Pixel 6 Pro (raven)</option>
@@ -1305,22 +1306,6 @@
             <button type="button" class="btn btn-primary rpl-host" id="btnApplySelectedProfile" style="width:auto;">Apply</button>
           </div>
           <button type="button" class="btn btn-tonal rpl-host" id="btnFetchOnlineProfiles">Scan Online Canary List</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h3 class="card-title">Bundled Pixel Presets</h3>
-            <p class="card-sub">Offline Google Pixel 6 – 11 catalog staged in module</p>
-          </div>
-          <span class="pill muted" id="badgePresetCount">—</span>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <select class="field field-sel" id="selLocalPreset" style="flex:1;">
-            <option value="">Loading local presets...</option>
-          </select>
-          <button type="button" class="btn btn-tonal rpl-host" id="btnApplyLocalPreset" style="width:auto;">Use</button>
         </div>
       </div>
 
@@ -1612,7 +1597,7 @@
       <div class="card">
         <div class="card-head" style="margin-bottom:6px;">
           <div>
-            <h3 class="card-title">Nobi Integrity Fix · v1.0.4</h3>
+            <h3 class="card-title">Nobi Integrity Fix · v1.0.5</h3>
             <p class="card-sub">Maintained by NavajyotiBayan · GPL-3.0</p>
           </div>
           <span class="pill ok">Open Source</span>

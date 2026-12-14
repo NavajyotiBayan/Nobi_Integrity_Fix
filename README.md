@@ -6,7 +6,7 @@
 
 **Hardware-grade Play Integrity suite pairing `TEESimulator-RS`, `PlayIntegrityFork`, Google CRL checks, and an offline-first WebUI.**
 
-[![Version](https://img.shields.io/badge/Version-v1.0.4-146c2e?style=for-the-badge)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases)
+[![Version](https://img.shields.io/badge/Version-v1.0.5-146c2e?style=for-the-badge)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases)
 [![Android](https://img.shields.io/badge/Android-10%20%E2%80%93%2017%20(API%2029%2B)-0b57d0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix)
 [![Root](https://img.shields.io/badge/Root-KernelSU%20%7C%20APatch%20%7C%20Magisk-394457?style=for-the-badge)](#root-managers--zygisk-support)
 [![License](https://img.shields.io/badge/License-GPL--3.0-282a2f?style=for-the-badge)](LICENSE)
@@ -98,7 +98,7 @@ Do **not** install these alongside `Nobi_Integrity_Fix` — `customize.sh` and b
 ## Installation Guide
 
 1. **Set up Zygisk**: Install and enable **Zygisk Next**, **ReZygisk**, **NeoZygisk**, or Magisk built-in Zygisk (see [Zygisk Support](#root-managers--zygisk-support)).
-2. **Download**: Grab the latest `Nobi_Integrity_Fix-v1.0.4.zip` from [**Releases**](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases).
+2. **Download**: Grab the latest `Nobi_Integrity_Fix-v1.0.5.zip` from [**Releases**](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases).
 3. **Flash in Manager**: Open your Root Manager → **Modules** → **Install from storage** → select the `.zip`. *(Conflicting modules are disabled automatically; your existing `/data/adb/tricky_store/keybox.xml` and `custom.pif.prop` are preserved on upgrades.)*
 4. **Reboot**: Restart your device so `post-fs-data.sh`, `service.sh`, and `TEESimulator-RS` initialize cleanly.
 5. **Open WebUI or Run Action**:
@@ -139,7 +139,7 @@ All UI assets inside `module/webroot/` are completely self-contained and offline
 | :--- | :--- |
 | **Home** | • Auto-detected header (`<Device> · Android <Ver> · <Root Manager>`) supporting KernelSU, KernelSU-Next, SukiSU, APatch, and Magisk<br>• Semantic verdict hero with `Verify Play Integrity` and `Flush GMS` buttons<br>• Quick strip (`Sync Keybox`, `Check CRL`, `Export Logs`)<br>• **6-Point Pipeline Health Doctor** (`SELinux`, `Boot AVB0`, `keystore2`, `TEE / Watch`, `Patch Sync`, `Keybox CRL`) with one-tap **Auto-Fix** actions<br>• Modal **Console Drawer** (`Live` / `Boot` / `Fetch` / `Scrub` logs) |
 | **Keybox** | • `24h` Cloud Shield cadence card + `Sync Cloud Keybox Now`<br>• **Auto Keybox Sync** & **Custom Local Keybox Mode** lock switches<br>• Promoted **Manual Keybox Setup** (device `.xml` picker + raw XML paste)<br>• Pure-JS **X.509 ASN.1 Inspector** (algorithm badges, Subject, Root CA, Serial, expiry days left)<br>• Live **Google CRL Check** & **Rotate Backup** (`keybox_backup.xml`) |
-| **Profiles** | • **Online Canary Fetch** querying current Google Android Canary/QPR Beta fingerprints (defaulting to **Google Pixel Tablet (`tangorpro`) [STRONG]**)<br>• **Bundled Google Pixel Presets** (`Pixel Tablet [STRONG]`, `Pixel 6 – 11` series)<br>• **Profile Parameters** form/raw editor & `.pif.prop` / `.pif.json` importer<br>• Per-partition security patch overrides (`system`, `vendor`, `boot` → `security_patch.txt`) |
+| **Profiles** | • **Online Canary Fetch** querying current Google Android Canary/QPR Beta fingerprints (defaulting to **Google Pixel Tablet (`tangorpro`) [STRONG]**)<br>• **Profile Parameters** form/raw editor & `.pif.prop` / `.pif.json` importer<br>• Per-partition security patch overrides (`system`, `vendor`, `boot` → `security_patch.txt`) |
 | **Targets** | • **Safe Target Architecture** enforcing `!` on Play Store, GMS, and GSF while leaving fintech/UPI/banking apps `Off`<br>• Category filters (`All 3rd Party`, `Active`, `Banking & UPI`, `Detectors`, `System`) + live search<br>• Per-app mode cycling (`Off` → `Auto` → `Gen !`), custom package adder, and per-app secondary `.xml` keybox routing |
 | **System** | • **Appearance** (`Auto` / `Dark` / `Light` + dynamic system colors or built-in accent palettes incl. `AMOLED Pitch`)<br>• **Engine & Anti-Detection Switches**: `Auto Fingerprint Sync`, `Block ROM PI Spoofing`, `Hide LineageOS Health Props`, `Prop-Sync Security Patch`, `Quiet Logcat & Traces`, `Auto-Sync Magisk DenyList`, `Manager Card Status`<br>• Live **`spoof.conf` Flag Overrides** (`spoofBuild`, `spoofProps`, `spoofVendingFinger`, `spoofProvider`, `spoofSignature`, `spoofVendingSdk`)<br>• Portable `.tar.gz` config **Backup & Restore**, redacted **Export Logs**, and **Reset Defaults** |
 
@@ -207,7 +207,7 @@ Prerequisites: Python `3.10+` and POSIX `sh`.
 # 1. Check POSIX shell syntax across all module scripts
 for f in module/*.sh module/daemon; do sh -n "$f"; done
 
-# 2. Build deterministic flashable archive (out/Nobi_Integrity_Fix-v1.0.4.zip)
+# 2. Build deterministic flashable archive (out/Nobi_Integrity_Fix-v1.0.5.zip)
 python3 build.py
 
 # 3. Verify archive CRC, POSIX modes, LF endings, and installer completeness
@@ -246,7 +246,7 @@ Licensed under the [**GNU General Public License v3.0 (GPL-3.0)**](LICENSE). Thi
 - **[Enginex0/TEESimulator-RS](https://github.com/Enginex0/TEESimulator-RS)** (GPL-3.0) & **[JingMatrix/TEESimulator](https://github.com/JingMatrix/TEESimulator)** (GPL-3.0) — upstream source for `tee_classes.dex`, `libTEESimulator.so`, `libcertgen.so`, `libinject.so`, and `libsupervisor.so` (incorporating **[5ec1cff/TrickyStore](https://github.com/5ec1cff/TrickyStore)**, AOSP Apache-2.0, `JingMatrix/LSPlt` LGPL-3.0, and Linux kernel UAPI `binder.h`). `module/daemon` invokes `tee_classes.dex` for DEX coexistence.
 - **[osm0sis/PlayIntegrityFork](https://github.com/osm0sis/PlayIntegrityFork)** (GPL-3.0, by `osm0sis` & `chiteroman`) — upstream source for `classes.dex`, `zygisk/arm64-v8a.so`, `zygisk/armeabi-v7a.so`, `autopif4.sh`, `migrate.sh`, `app_replace_list.txt`, and adapted setup/spoof helpers. **Modification notice**: `zygisk/*.so` carries an in-place module path patch (`/data/adb/modules/playintegrityfix` → `/data/adb/modules/tricky_store/////`) so all assets reside cleanly under `/data/adb/modules/tricky_store`.
 - **[topjohnwu/Magisk](https://github.com/topjohnwu/Magisk)** (GPL-3.0) — module installer bootstrap (`update-binary`, `updater-script`).
-- **[Vagelis1608/get_the_canary_miner](https://github.com/Vagelis1608/get_the_canary_miner)** — Android Canary fingerprint prop source (`beta_pif.sh` & bundled Pixel profiles).
+- **[Vagelis1608/get_the_canary_miner](https://github.com/Vagelis1608/get_the_canary_miner)** — Android Canary fingerprint prop source (`beta_pif.sh`).
 - **[Nikolas Spyridakis / Play Integrity API Checker](https://github.com/nikolasspyr)** — companion Play Integrity test app.
 - **[KernelSU](https://github.com/tiann/KernelSU)** & **[APatch](https://github.com/bmax121/APatch)** — root manager ecosystems.
 

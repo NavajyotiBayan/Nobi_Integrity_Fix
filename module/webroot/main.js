@@ -1,5 +1,5 @@
 /**
- * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.4)
+ * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.5)
  * KernelSU Wallpaper Monet (/internal/colors.css), Edge-to-Edge Insets & Offline-First Controls
  */
 
@@ -193,9 +193,6 @@
     selOnlineProfile: $("selOnlineProfile"),
     btnApplySelectedProfile: $("btnApplySelectedProfile"),
     btnFetchOnlineProfiles: $("btnFetchOnlineProfiles"),
-    badgePresetCount: $("badgePresetCount"),
-    selLocalPreset: $("selLocalPreset"),
-    btnApplyLocalPreset: $("btnApplyLocalPreset"),
     btnToggleRaw: $("btnToggleRaw"),
     pifFilePicker: $("pifFilePicker"),
     pifFormFields: $("pifFormFields"),
@@ -728,7 +725,6 @@
       });
     }
 
-    if (normalized === "sheetProfiles" && !presetsLoaded) loadLocalPresets();
     if (normalized === "sheetTargets" && !state.targetsLoaded) loadTargetApps();
     if (normalized === "sheetEngine" && !state.backupsLoaded) loadBackupsList();
     if (window.scrollY > 0) window.scrollTo(0, 0);
@@ -1789,7 +1785,6 @@
             state.targetsLoaded = false;
             state.backupsLoaded = false;
             state.systemPkgsLoaded = false;
-            presetsLoaded = false;
             return refreshAll();
           }
           showToast("Restore failed", "err");
@@ -1810,7 +1805,6 @@
             state.targetsLoaded = false;
             state.backupsLoaded = false;
             state.systemPkgsLoaded = false;
-            presetsLoaded = false;
             return refreshAll();
           }
           showToast("Reset failed", "err");
@@ -1865,65 +1859,6 @@
           }
           showToast("Failed to apply " + dev, "err");
           logToTerminal("Failed to apply Canary profile: " + dev, "err");
-        });
-      });
-    });
-  }
-
-  var presetsLoaded = false;
-  function loadLocalPresets(force) {
-    if ((presetsLoaded && !force) || !dom.selLocalPreset) return;
-    ksuExecDeferred("sh " + MOD + "/profile_ctl.sh list", 15000).then(function (r) {
-      try {
-        var data = JSON.parse((r.stdout || "{}").trim());
-        var list = data.profiles || [];
-        presetsLoaded = true;
-        if (dom.badgePresetCount) dom.badgePresetCount.textContent = list.length + " Presets";
-        dom.selLocalPreset.innerHTML = "";
-        if (!list.length) {
-          var emptyOpt = document.createElement("option");
-          emptyOpt.value = ""; emptyOpt.textContent = "No bundled presets found";
-          dom.selLocalPreset.appendChild(emptyOpt);
-          return;
-        }
-        list.sort(function (a, b) {
-          if (a.device === "tangorpro") return -1;
-          if (b.device === "tangorpro") return 1;
-          var ma = (a.model || "").match(/Pixel\s+(\d+)(.*)/);
-          var mb = (b.model || "").match(/Pixel\s+(\d+)(.*)/);
-          if (ma && mb) {
-            var na = parseInt(ma[1], 10), nb = parseInt(mb[1], 10);
-            if (na !== nb) return na - nb;
-            return (ma[2] || "").localeCompare(mb[2] || "");
-          }
-          return (a.model || a.id || "").localeCompare(b.model || b.id || "");
-        });
-        list.forEach(function (p) {
-          var opt = document.createElement("option");
-          var tierTag = (p.device === "tangorpro" || (p.id && p.id.indexOf("pixel_tablet") !== -1)) ? " [STRONG]" : " [DEVICE]";
-          opt.value = p.file;
-          opt.textContent = (p.manufacturer ? p.manufacturer + " " : "") + (p.model || p.id) + (p.patch ? " · " + p.patch : "") + tierTag;
-          if (p.device === "tangorpro") opt.selected = true;
-          dom.selLocalPreset.appendChild(opt);
-        });
-      } catch (e) {
-        if (dom.badgePresetCount) dom.badgePresetCount.textContent = "0 Presets";
-      }
-    });
-  }
-  if (dom.btnApplyLocalPreset) {
-    dom.btnApplyLocalPreset.addEventListener("click", function () {
-      var file = dom.selLocalPreset ? dom.selLocalPreset.value : "";
-      if (!file) { showToast("Select a preset first", "warn"); return; }
-      runAction(dom.btnApplyLocalPreset, "Applying...", function () {
-        showToast("Applying preset & flushing GMS...", "spin");
-        return ksuExec("sh " + MOD + "/profile_ctl.sh apply " + shq(file), 30000).then(function (r) {
-          if (r.errno === 0 && (r.stdout || "").indexOf("ERR:") === -1) {
-            showToast("Preset applied & GMS flushed");
-            logToTerminal("Applied preset: " + file, "ok");
-            return refreshAll();
-          }
-          showToast("Preset failed", "err");
         });
       });
     });
@@ -2346,7 +2281,7 @@
     applyAppearance(state.theme, state.palette);
     setBootSkeleton(true);
     var stopSkel = function () { setBootSkeleton(false); };
-    logToTerminal("Nobi Integrity Fix v1.0.4 initialized.", "ok");
+    logToTerminal("Nobi Integrity Fix v1.0.5 initialized.", "ok");
 
     if (typeof ksu !== "undefined" && ksu.exec) {
       refreshAll().then(stopSkel, stopSkel);

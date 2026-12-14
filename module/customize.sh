@@ -68,7 +68,7 @@ fi
 
 # ── Modern Minimalist Installation UI ─────────────────────
 ui_print " "
-ui_print "╭── NOBI INTEGRITY FIX · ${VERSION:-v1.0.4} ────────"
+ui_print "╭── NOBI INTEGRITY FIX · ${VERSION:-v1.0.5} ────────"
 ui_print "│  Hardware Keystore & Strong Play Shield"
 ui_print "│  Author   : NavajyotiBayan"
 ui_print "╰─────────────────────────────────────"
@@ -205,18 +205,12 @@ if unzip -l "$ZIPFILE" 2>/dev/null | grep -q "webroot/index.html"; then
   chmod 644 "$MODPATH/webroot"/*.html "$MODPATH/webroot"/*.js 2>/dev/null
   ui_print "│  ✔ WebUI staged"
 fi
-mkdirp "$MODPATH/profiles"
-if unzip -l "$ZIPFILE" 2>/dev/null | grep -q "profiles/.*\.pif\.prop"; then
-  unzip -qqo "$ZIPFILE" "profiles/*.pif.prop" -d "$MODPATH" 2>/dev/null
-  chmod 644 "$MODPATH/profiles"/*.pif.prop 2>/dev/null
-  _prof_n=$(ls -1 "$MODPATH/profiles"/*.pif.prop 2>/dev/null | wc -l | tr -d ' ')
-  ui_print "│  ✔ Profile Catalog (${_prof_n:-0} Pixel devices) staged"
-fi
+rm -rf "$MODPATH/profiles" 2>/dev/null
 ui_print "╰─────────────────────────────────────"
 ui_print " "
 
 # ── Phase 3/4: Initializing Configuration ─────────────────
-ui_print "╭── [3/4] CONFIG & PROFILE CATALOG ───"
+ui_print "╭── [3/4] CONFIGURATION & BASELINE ───"
 
 mkdirp "$CONFIG_DIR"
 
@@ -321,7 +315,7 @@ ui_print " "
 ui_print "╭── INSTALLATION COMPLETED! ──────────"
 ui_print "│  • Reboot device to start driver"
 ui_print "│  • Tap module card to open WebUI"
-ui_print "│  • Pixel 6–11 Profile Catalog ready"
+ui_print "│  • Pixel Tablet baseline ready"
 ui_print "│  • Enjoy STRONG Play Integrity!"
 ui_print "╰─────────────────────────────────────"
 ui_print " "

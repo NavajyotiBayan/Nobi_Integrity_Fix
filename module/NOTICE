@@ -23,7 +23,7 @@ Full source code for Nobi_Integrity_Fix — including original components
 (rebuilt 5-tab WebUI in module/webroot/, Doctor health/auto-fix in
 doctor.sh / doctor_fix.sh, Bootloop Guard & early crash forensics in
 boot_guard.sh, pure-POSIX aswatcher.sh, Google CRL verification in
-keybox_crl.sh, keybox_fetch.sh extensions, controller scripts, profile catalog,
+keybox_crl.sh, keybox_fetch.sh extensions, controller scripts,
 build.py, and verify.py) as well as all modified GPL-3.0 upstream scripts — is
 available at:
   https://github.com/NavajyotiBayan/Nobi_Integrity_Fix
@@ -123,12 +123,12 @@ Modification disclosure (GPL-3.0 Section 5(a) & Section 6):
 ------------------------------------------
   - module/META-INF/com/google/android/update-binary & updater-script:
     Magisk module installer bootstrap from https://github.com/topjohnwu/Magisk (GPL-3.0).
-  - Pixel Canary fingerprint metadata (module/profiles/*.pif.prop & beta_pif.sh):
+  - Pixel Canary fingerprint metadata (module/beta_pif.sh):
     Public Android Canary preview prop metadata sourced from
     https://github.com/Vagelis1608/get_the_canary_miner.
 
 
-6. Prebuilt Binary SHA-256 Checksums (v1.0.4)
+6. Prebuilt Binary SHA-256 Checksums (v1.0.5)
 ---------------------------------------------
   83c5ca09d9e86d49597a20f12832924500007e10e7c853b41b7ff63ec0070fcc  classes.dex
   42325e4f41e692236661e43c5e869b1ff0cffe8ce0d57ad12d54c19e2a538d2e  tee_classes.dex

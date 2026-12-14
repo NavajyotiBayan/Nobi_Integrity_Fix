@@ -1,7 +1,7 @@
 id=tricky_store
 name=Nobi_Integrity_Fix
-version=v1.0.4
-versionCode=1004
+version=v1.0.5
+versionCode=1005
 author=NavajyotiBayan
-description=🛡️ [STRONG PASS] · WebUI + Shell Watcher (v1.0.4) · Auto-Fix Doctor · Tap Action to inspect
+description=🛡️ [STRONG PASS] · WebUI + Shell Watcher (v1.0.5) · Auto-Fix Doctor · Tap Action to inspect
 updateJson=https://raw.githubusercontent.com/NavajyotiBayan/Nobi_Integrity_Fix/main/update.json

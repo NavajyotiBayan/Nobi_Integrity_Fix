@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Nobi_Integrity_Fix — clean_gms.sh (v1.0.4)
+# Nobi_Integrity_Fix — clean_gms.sh (v1.0.5)
 # Deep Clean Google Play Services (GMS) attestation and DroidGuard cache.
 #
 # Unlike naive process-killing scripts that leave stale DroidGuard databases,
