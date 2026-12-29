@@ -22,3 +22,6 @@ __pycache__/
 
 # Module output zip
 out/
+
+# Local repomix bundles
+repomix-output.*
