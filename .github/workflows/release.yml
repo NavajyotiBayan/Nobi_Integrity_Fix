@@ -63,3 +63,17 @@ jobs:
           files: out/Nobi_Integrity_Fix-*.zip
           draft: false
           prerelease: false
+
+      - name: Post Android M3 Card to Telegram Channel
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TG_CHAT_VAR: ${{ vars.TG_CHAT_ID }}
+        run: |
+          if [ -z "$TG_BOT_TOKEN" ]; then
+            echo "SKIP: TG_BOT_TOKEN secret not set."
+            exit 0
+          fi
+          pip install --quiet pillow
+          python3 .github/scripts/tg_m3_post.py --kind release --theme dark

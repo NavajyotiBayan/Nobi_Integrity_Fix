@@ -7,6 +7,7 @@
 **Hardware-grade Play Integrity suite pairing `TEESimulator-RS`, `PlayIntegrityFork`, Google CRL checks, and an offline-first WebUI.**
 
 [![Version](https://img.shields.io/badge/Version-v1.0.5-146c2e?style=for-the-badge)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix/releases)
+[![Telegram](https://img.shields.io/badge/Telegram-Updates%20Channel-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/Nobi_Integrity_Fix)
 [![Android](https://img.shields.io/badge/Android-10%20%E2%80%93%2017%20(API%2029%2B)-0b57d0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/NavajyotiBayan/Nobi_Integrity_Fix)
 [![Root](https://img.shields.io/badge/Root-KernelSU%20%7C%20APatch%20%7C%20Magisk-394457?style=for-the-badge)](#root-managers--zygisk-support)
 [![License](https://img.shields.io/badge/License-GPL--3.0-282a2f?style=for-the-badge)](LICENSE)

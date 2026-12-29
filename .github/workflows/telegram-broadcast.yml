@@ -1,0 +1,83 @@
+name: Telegram M3 Broadcast Card
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: Broadcast card type
+        type: choice
+        required: true
+        default: kb_clean
+        options:
+          - kb_clean
+          - kb_revoked
+          - advisory
+          - release
+      theme:
+        description: M3 banner card surface theme
+        type: choice
+        required: true
+        default: dark
+        options:
+          - dark
+          - light
+      note:
+        description: Custom announcement bullet (leave empty for preset message)
+        type: string
+        required: false
+        default: ""
+      profiles:
+        description: Recommended PIF profiles text
+        type: string
+        required: false
+        default: "Google Pixel Tablet / Google Pixel 11 Pro"
+  repository_dispatch:
+    types:
+      - telegram-broadcast
+
+jobs:
+  broadcast:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Render and post M3 Telegram card
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TG_CHAT_VAR: ${{ vars.TG_CHAT_ID }}
+          IN_KIND: ${{ github.event.inputs.kind || github.event.client_payload.kind || 'kb_clean' }}
+          IN_THEME: ${{ github.event.inputs.theme || github.event.client_payload.theme || 'dark' }}
+          IN_NOTE: ${{ github.event.inputs.note || github.event.client_payload.note || '' }}
+          IN_PROFILES: ${{ github.event.inputs.profiles || github.event.client_payload.profiles || 'Google Pixel Tablet / Google Pixel 11 Pro' }}
+          IN_VER: ${{ github.event.client_payload.version || '' }}
+          IN_CODE: ${{ github.event.client_payload.version_code || '' }}
+        run: |
+          if [ -z "$TG_BOT_TOKEN" ]; then
+            echo "ERR: TG_BOT_TOKEN secret not set in repository Settings -> Secrets -> Actions."
+            exit 1
+          fi
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import os, subprocess, sys
+          cmd = [
+              sys.executable, ".github/scripts/tg_m3_post.py",
+              "--kind", os.environ["IN_KIND"],
+              "--theme", os.environ["IN_THEME"],
+              "--profiles", os.environ["IN_PROFILES"],
+          ]
+          if os.environ.get("IN_NOTE", "").strip():
+              cmd += ["--note", os.environ["IN_NOTE"]]
+          if os.environ.get("IN_VER", "").strip():
+              cmd += ["--version", os.environ["IN_VER"]]
+          if os.environ.get("IN_CODE", "").strip():
+              cmd += ["--version-code", os.environ["IN_CODE"]]
+          raise SystemExit(subprocess.call(cmd))
+          PY
