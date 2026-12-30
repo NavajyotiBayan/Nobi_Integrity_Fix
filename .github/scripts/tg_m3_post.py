@@ -492,11 +492,48 @@ def zip_sha256_prefix(repo_root: Path, version: str) -> tuple[str, str]:
     return (zpath.name, digest)
 
 
-def _format_ruled_caption(header: str, body_lines: list[str], footer: str) -> str:
+def _compact_release_text(raw: str, max_len: int = 64) -> str:
+    """Turn a changelog bullet into a concise, unbolded single-line Telegram bullet."""
+    s = re.sub(r"\*\*(.+?)\*\*", r"\1", raw)
+    s = re.sub(r"`([^`]+)`", r"\1", s)
+    # Strip verbose parenthetical lists so mobile cards stay scannable.
+    s = re.sub(r"\s*\([^)]{24,}\)", "", s)
+    s = re.sub(r"\s+", " ", s).strip(" -·,;")
+    if len(s) > max_len:
+        cut = s[: max_len - 1].rsplit(" ", 1)[0].rstrip(" ,;:/-")
+        s = (cut if len(cut) >= 24 else s[: max_len - 1].rstrip()) + "…"
+    return s
+
+
+def _compact_release_bullets(bullets: list[str], profiles_note: str, limit: int = 3) -> list[str]:
+    """Filter duplicate All-Green guidance lines and shorten release highlights."""
+    has_profiles = bool(profiles_note.strip())
+    out: list[str] = []
+    for raw in bullets:
+        plain = _compact_release_text(raw, max_len=200)
+        low = plain.lower()
+        if has_profiles and any(k in low for k in ("for all pass", "all green")):
+            continue
+        short = _compact_release_text(raw, max_len=64)
+        if short:
+            out.append(short)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _compact_profiles_label(profiles_note: str) -> str:
+    label = " ".join(profiles_note.split())
+    if len(label) > 34:
+        label = re.sub(r"\bGoogle\s+", "", label)
+    return label
+
+
+def _format_ruled_caption(header: str, body_lines: list[str], footer: str, rule: str = "━━━━━━━━━━━━━━━━━━") -> str:
     """Format a uniform ruled Telegram HTML caption block."""
     parts = [header, ""]
     parts.extend(body_lines)
-    parts.extend(["", "━━━━━━━━━━━━━━━━━━", footer, "━━━━━━━━━━━━━━━━━━"])
+    parts.extend(["", rule, footer, rule])
     return "\n".join(parts)
 
 
@@ -532,18 +569,22 @@ def build_caption_and_keyboard(
                 body.extend(["", *note_lines])
             return _format_ruled_caption("🚀 <b>STRONG KEYBOX IS LIVE!</b>", body, thanks_line)
         if kind == "release":
+            short_profiles = _compact_profiles_label(profiles_note)
+            rel_lines = [f"• {html.escape(b)}" for b in _compact_release_bullets(cur_bullets, profiles_note)]
             body = [
-                f"✅ <b>Build:</b> <code>{html.escape(version)} ({html.escape(version_code)})</code> · <b>Android:</b> <code>10-17</code>",
-                f"🔑 <b>All Green:</b> <code>{html.escape(profiles_note)}</code>",
+                f"✅ <b>Build:</b> <code>{html.escape(version_code)}</code> · Android 10–17",
+                f"🔑 <b>All Green:</b> {html.escape(short_profiles)}",
             ]
-            if len(note_lines) == 1:
-                body.append(f"📦 <b>Highlights:</b> {note_lines[0][2:]}")
-            elif note_lines:
-                body.append("📦 <b>Highlights:</b>")
-                body.extend(note_lines)
+            if rel_lines:
+                body.extend(["", "📦 <b>What's New</b>", *rel_lines])
             if short_sha:
-                body.append(f"📄 <b>SHA-256:</b> <code>{html.escape(short_sha)}...</code> (<code>{html.escape(zip_name)}</code>)")
-            return _format_ruled_caption(f"🆕 <b>Nobi Integrity Fix {html.escape(version)}</b>", body, thanks_line)
+                body.extend(["", f"📄 <b>SHA-256:</b> <code>{html.escape(short_sha)}...</code>"])
+            return _format_ruled_caption(
+                f"🆕 <b>Nobi Integrity Fix {html.escape(version)}</b>",
+                body,
+                thanks_line,
+                rule="━━━━━━━━━━━━━━",
+            )
         if kind == "kb_clean":
             body = [
                 "🟢 <b>Status:</b> Active &amp; CRL Clean",
