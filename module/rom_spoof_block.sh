@@ -149,8 +149,8 @@ set_persist persist.sys.pp.finsky                                 false
 # their enabled-by-default state: that was the Infinity-X bug where our own
 # post-fs-data pass set persist.sys.pixelprops.gms=false and then this wipe
 # removed it, so the ROM spoof silently came back after every reboot.
-KEEP=" persist.sys.pihooks.disable.gms_props persist.sys.pihooks.disable.gms_key_attestation_block persist.sys.pixelprops persist.sys.pixelprops.all persist.sys.pixelprops.gms persist.sys.pixelprops.gapps persist.sys.pixelprops.google persist.sys.pixelprops.gphotos persist.sys.pixelprops.pi persist.sys.pixelprops.qsb persist.sys.pixelprops.vending "
-getprop 2>/dev/null | grep -E '(pihook|pixelprops)' | sed 's/^\[\(.*\)\]:.*/\1/' | \
+KEEP=" persist.sys.pihooks.first_api_level persist.sys.pihooks.security_patch persist.sys.pihooks.disable.gms_props persist.sys.pihooks.disable.gms_key_attestation_block persist.sys.pixelprops persist.sys.pixelprops.all persist.sys.pixelprops.gms persist.sys.pixelprops.gapps persist.sys.pixelprops.google persist.sys.pixelprops.gphotos persist.sys.pixelprops.pi persist.sys.pixelprops.qsb persist.sys.pixelprops.vending "
+getprop 2>/dev/null | grep -E '^\[[^]]*(pihook|pixelprops)[^]]*\]:' | sed 's/^\[\(.*\)\]:.*/\1/' | \
 while IFS= read -r prop; do
     [ -z "$prop" ] && continue
     case "$KEEP" in *" $prop "*) continue ;; esac

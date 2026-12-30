@@ -56,7 +56,7 @@ run_daemon() {
     if [ -s "$PIDFILE" ]; then
         _old=$(cat "$PIDFILE" 2>/dev/null | tr -cd '0-9')
         if [ -n "$_old" ] && [ "$_old" != "$MY_PID" ] && [ -d "/proc/$_old" ] \
-           && grep -qa 'aswatcher\.sh' "/proc/$_old/cmdline" 2>/dev/null; then
+           && tr '\0' ' ' < "/proc/$_old/cmdline" 2>/dev/null | grep -q 'aswatcher\.sh'; then
             kill "$_old" 2>/dev/null || kill -9 "$_old" 2>/dev/null
         fi
     fi

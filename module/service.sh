@@ -177,13 +177,30 @@ fi
 while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done
 command -v bg_stage >/dev/null 2>&1 && bg_stage "[09] boot_completed_props"
 
-# Kill stale TEE / aswatcher processes from a previous service run.
-for proc in supervisor daemon; do
-  for pid in $(pidof "$proc" 2>/dev/null); do
-    kill -9 "$pid" 2>/dev/null
+# Kill stale module-owned daemon/supervisor processes without touching unrelated system daemons.
+_kill_mod_proc() {
+  _name="$1"
+  for _kp in $(pidof "$_name" 2>/dev/null); do
+    if [ -r "/proc/$_kp/cmdline" ]; then
+      _cmd=$(tr '\0' ' ' < "/proc/$_kp/cmdline" 2>/dev/null)
+      case "$_name" in
+        TEESimulator|TrickyStoreOSS) kill -9 "$_kp" 2>/dev/null || : ;;
+        *)
+          case "$_cmd" in
+            *"$MODDIR"*|*/tricky_store/*|*TEESimulator*|*TrickyStoreOSS*)
+              kill -9 "$_kp" 2>/dev/null || : ;;
+          esac ;;
+      esac
+    fi
   done
-done
-for pid in $(pidof TEESimulator 2>/dev/null); do kill -9 "$pid" 2>/dev/null; done
+}
+
+# Kill stale TEE processes from a previous service run (skip if attest_early already started it).
+if ! attest_early 2>/dev/null; then
+  for proc in supervisor daemon TEESimulator; do
+    _kill_mod_proc "$proc"
+  done
+fi
 
 # Start the attestation daemon if it isn't alive yet.
 command -v bg_stage >/dev/null 2>&1 && bg_stage "[10] attest_start"
@@ -206,7 +223,7 @@ _aswatcher_alive() {
     _pf="${AS_TMP:-/data/adb/tricky_store/nobi/tmp}/aswatcher.pid"
     [ -s "$_pf" ] || return 1
     _wp=$(cat "$_pf" 2>/dev/null | tr -cd '0-9')
-    [ -n "$_wp" ] && [ -d "/proc/$_wp" ] && grep -qa 'aswatcher\.sh' "/proc/$_wp/cmdline" 2>/dev/null
+    [ -n "$_wp" ] && [ -d "/proc/$_wp" ] && tr '\0' ' ' < "/proc/$_wp/cmdline" 2>/dev/null | grep -q 'aswatcher\.sh'
 }
 if [ -f "$MODDIR/aswatcher.sh" ]; then
     {
@@ -304,7 +321,7 @@ fi
                 bg_mirror_sdcard >/dev/null 2>&1 || :
                 _wd_reported=1
             fi
-            for pid in $(pidof supervisor 2>/dev/null); do kill -9 "$pid" 2>/dev/null; done
+            _kill_mod_proc supervisor
             attest_start
             _wd_restarted=1
         fi

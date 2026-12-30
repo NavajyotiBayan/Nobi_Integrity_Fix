@@ -1,5 +1,5 @@
 /**
- * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.6)
+ * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.7)
  * KernelSU Wallpaper Monet (/internal/colors.css), Edge-to-Edge Insets & Offline-First Controls
  */
 
@@ -166,6 +166,7 @@
     bentoSyncMeta: $("bentoSyncMeta"),
 
     // Keybox Sheet
+    cardKeyboxCertHealth: $("cardKeyboxCertHealth"),
     badgeShieldStatus: $("badgeShieldStatus"),
     kbCadenceDesc: $("kbCadenceDesc"),
     kbCadencePill: $("kbCadencePill"),
@@ -284,6 +285,9 @@
     systemPkgsLoaded: false,
     targetsLoaded: false,
     backupsLoaded: false,
+    lastDescLine: "",
+    doctorKbErr: "",
+    refreshSeq: 0,
     spoofFlags: Object.assign({}, DEFAULT_SPOOF_FLAGS)
   };
 
@@ -303,8 +307,13 @@
   function sanitizeSecrets(str) {
     if (!str) return "";
     var s = String(str)
-      .replace(/([?&](?:secret|api_key|apikey|token|key)=)[^&\s'"]+/gi, "$1[REDACTED]")
-      .replace(/((?:Authorization|X-API-Key):\s*|token\s+|token=)[^\s'"]+/gi, "$1[REDACTED]")
+      .replace(/<PrivateKey[^>]*>[\s\S]*?<\/PrivateKey>/gi, "<PrivateKey>[REDACTED_PRIVATE_KEY]</PrivateKey>")
+      .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/gi, "[REDACTED_PRIVATE_KEY]")
+      .replace(/(https?:\/\/)[^/@\s'"]+:[^/@\s'"]+@/gi, "$1[REDACTED]@")
+      .replace(/([?&](?:secret|api_?key|access_?token|auth_?token|token|key|password|sig)=)[^&\s'"]+/gi, "$1[REDACTED]")
+      .replace(/((?:Proxy-)?Authorization|X-API-Key|X-Auth-Token|(?:Set-)?Cookie):\s*[^"'}\r\n]+/gi, "$1: [REDACTED]")
+      .replace(/(^|[^A-Za-z0-9_])(["']?(?:access_?token|auth_?token|api_?key|client_?secret|github_?token|password|sig|token)["']?\s*[:=]\s*["']?)[^\s&"',;}]+/gi, "$1$2[REDACTED]")
+      .replace(/(token\s+)[^\s'"]+/gi, "$1[REDACTED]")
       .replace(/(ghp_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+|kbh_[A-Za-z0-9_-]+)/gi, "[REDACTED_TOKEN]");
     if (state.keyboxApiKey && state.keyboxApiKey.length >= 6) s = s.split(state.keyboxApiKey).join("[REDACTED_API_KEY]");
     if (state.keyboxToken && state.keyboxToken.length >= 6) s = s.split(state.keyboxToken).join("[REDACTED_TOKEN]");
@@ -535,7 +544,7 @@
     var isSpin = type === "spin";
     if (!dom.m3Toast || !dom.toastMsg) return;
     activeSpinOwner = isSpin ? (currentActionBtn || true) : null;
-    dom.toastMsg.textContent = msg;
+    dom.toastMsg.textContent = sanitizeSecrets(msg);
     if (dom.toastSpinner) dom.toastSpinner.style.display = isSpin ? "inline-block" : "none";
     if (dom.toastIcon) {
       dom.toastIcon.style.display = isSpin ? "none" : "inline";
@@ -888,15 +897,19 @@
           log: "logcat_cleanup=0 stopped & tags cleared"
         };
   });
+  function isMagiskMgr(name) {
+    var s = String(name || "").toLowerCase();
+    return s.indexOf("magisk") !== -1 || s.indexOf("kitsune") !== -1;
+  }
   bindSwitch(dom.swDenylistGms, "denylist_gms", function (v) {
-    if (v === "1" && state.rootMgr === "Magisk") {
+    if (v === "1" && isMagiskMgr(state.rootMgr)) {
       return {
         cmd: "sh " + STORE + " set denylist_gms 1 && sh " + MOD + "/denylist.sh",
         toast: "Magisk DenyList synced",
         log: "denylist_gms=1 synced Magisk DenyList"
       };
     }
-    return state.rootMgr !== "Magisk"
+    return !isMagiskMgr(state.rootMgr)
       ? { toast: "Saved (Magisk only — no-op on " + state.rootMgr + ")" }
       : null;
   });
@@ -958,55 +971,80 @@
     });
   }
 
-  // ASN.1 X.509 Inspector
+  // ASN.1 X.509 Inspector (bounds-checked)
   function parseAsn1Length(bytes, offset) {
+    if (!bytes || offset < 0 || offset >= bytes.length) return null;
     var b = bytes[offset];
-    if (b < 0x80) return [b, offset + 1];
-    var numBytes = b & 0x7f, len = 0;
-    for (var i = 0; i < numBytes; i++) len = (len << 8) | bytes[offset + 1 + i];
-    return [len, offset + 1 + numBytes];
+    if (b < 0x80) {
+      if (offset + 1 + b > bytes.length) return null;
+      return [b, offset + 1];
+    }
+    var numBytes = b & 0x7f;
+    if (numBytes === 0 || numBytes > 4) return null;
+    if (offset + 1 + numBytes > bytes.length) return null;
+    var len = 0;
+    for (var i = 0; i < numBytes; i++) {
+      len = (len * 256) + bytes[offset + 1 + i];
+    }
+    var contentOff = offset + 1 + numBytes;
+    if (len < 0 || len > 0x7fffffff || contentOff + len > bytes.length) return null;
+    return [len, contentOff];
   }
   function parseAsn1Time(bytes) {
     try {
+      if (!bytes || !bytes.length) return null;
       var str = "";
       for (var i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i]);
-      if (str.length === 13 && str.charAt(12) === "Z") {
+      var d = null;
+      if (/^\d{12}Z$/.test(str)) {
         var yr = parseInt(str.substring(0, 2), 10);
         yr += yr >= 50 ? 1900 : 2000;
-        return new Date(Date.UTC(yr, parseInt(str.substring(2, 4), 10) - 1, parseInt(str.substring(4, 6), 10),
+        d = new Date(Date.UTC(yr, parseInt(str.substring(2, 4), 10) - 1, parseInt(str.substring(4, 6), 10),
           parseInt(str.substring(6, 8), 10), parseInt(str.substring(8, 10), 10), parseInt(str.substring(10, 12), 10)));
-      }
-      if (str.length === 15 && str.charAt(14) === "Z") {
-        return new Date(Date.UTC(parseInt(str.substring(0, 4), 10), parseInt(str.substring(4, 6), 10) - 1,
+      } else if (/^\d{14}Z$/.test(str)) {
+        d = new Date(Date.UTC(parseInt(str.substring(0, 4), 10), parseInt(str.substring(4, 6), 10) - 1,
           parseInt(str.substring(6, 8), 10), parseInt(str.substring(8, 10), 10),
           parseInt(str.substring(10, 12), 10), parseInt(str.substring(12, 14), 10)));
+      } else {
+        return null;
       }
-      return new Date(str);
+      return isNaN(d.getTime()) ? null : d;
     } catch (e) { return null; }
   }
   function parseX509Name(bytes) {
     var i = 0, res = {};
+    if (!bytes) return res;
     while (i < bytes.length) {
       if (bytes[i] === 0x31) {
-        i++;
-        var r1 = parseAsn1Length(bytes, i), setEnd = r1[1] + r1[0], j = r1[1];
+        var r1 = parseAsn1Length(bytes, i + 1);
+        if (!r1) break;
+        var setEnd = r1[1] + r1[0], j = r1[1];
+        if (setEnd <= i || setEnd > bytes.length) break;
         while (j < setEnd) {
           if (bytes[j] === 0x30) {
-            j++;
-            var r2 = parseAsn1Length(bytes, j), k = r2[1];
-            if (bytes[k] === 0x06) {
-              k++;
-              var r3 = parseAsn1Length(bytes, k), oid = bytes.slice(r3[1], r3[1] + r3[0]);
-              k = r3[1] + r3[0] + 1;
-              var r4 = parseAsn1Length(bytes, k), val = "";
-              for (var v = 0; v < r4[0]; v++) val += String.fromCharCode(bytes[r4[1] + v]);
-              if (oid.length === 3 && oid[0] === 0x55 && oid[1] === 0x04) {
-                if (oid[2] === 0x03) res.CN = val;
-                else if (oid[2] === 0x0a) res.O = val;
-                else if (oid[2] === 0x0b) res.OU = val;
+            var r2 = parseAsn1Length(bytes, j + 1);
+            if (!r2) break;
+            var seqEnd = r2[1] + r2[0];
+            if (seqEnd <= j || seqEnd > setEnd) break;
+            var k = r2[1];
+            if (k < seqEnd && bytes[k] === 0x06) {
+              var r3 = parseAsn1Length(bytes, k + 1);
+              if (r3 && r3[1] + r3[0] < seqEnd) {
+                var oid = bytes.slice(r3[1], r3[1] + r3[0]);
+                var vk = r3[1] + r3[0] + 1;
+                var r4 = parseAsn1Length(bytes, vk);
+                if (r4 && r4[1] + r4[0] <= seqEnd) {
+                  var val = "";
+                  for (var v = 0; v < r4[0]; v++) val += String.fromCharCode(bytes[r4[1] + v]);
+                  if (oid.length === 3 && oid[0] === 0x55 && oid[1] === 0x04) {
+                    if (oid[2] === 0x03) res.CN = val;
+                    else if (oid[2] === 0x0a) res.O = val;
+                    else if (oid[2] === 0x0b) res.OU = val;
+                  }
+                }
               }
             }
-            j = r2[1] + r2[0];
+            j = seqEnd;
           } else { j++; }
         }
         i = setEnd;
@@ -1019,20 +1057,32 @@
     var hasRsa = xmlText.indexOf('algorithm="rsa"') !== -1 || xmlText.indexOf("BEGIN RSA PRIVATE KEY") !== -1;
     var certRegex = /-----BEGIN CERTIFICATE-----([A-Za-z0-9+/=\s]+?)-----END CERTIFICATE-----/g;
     var match, certs = [];
-    while ((match = certRegex.exec(xmlText)) !== null) {
+    while ((match = certRegex.exec(xmlText)) !== null && certs.length < 16) {
       try {
         var bin = atob(match[1].replace(/\s+/g, ""));
+        if (bin.length > 65536) continue;
         var der = new Uint8Array(bin.length);
         for (var n = 0; n < bin.length; n++) der[n] = bin.charCodeAt(n);
         var off = 0;
-        if (der[off++] !== 0x30) continue;
-        off = parseAsn1Length(der, off)[1];
-        if (der[off++] !== 0x30) continue;
-        off = parseAsn1Length(der, off)[1];
-        if (der[off] === 0xa0) { var rv = parseAsn1Length(der, off + 1); off = rv[1] + rv[0]; }
+        if (off >= der.length || der[off++] !== 0x30) continue;
+        var rTop = parseAsn1Length(der, off);
+        if (!rTop) continue;
+        off = rTop[1];
+        if (off >= der.length || der[off++] !== 0x30) continue;
+        var rTbs = parseAsn1Length(der, off);
+        if (!rTbs) continue;
+        var tbsEnd = rTbs[1] + rTbs[0];
+        off = rTbs[1];
+        if (off < tbsEnd && der[off] === 0xa0) {
+          var rv = parseAsn1Length(der, off + 1);
+          if (!rv) continue;
+          off = rv[1] + rv[0];
+        }
         var serial = "unknown";
-        if (der[off] === 0x02) {
-          var rs = parseAsn1Length(der, off + 1), hx = "";
+        if (off < tbsEnd && der[off] === 0x02) {
+          var rs = parseAsn1Length(der, off + 1);
+          if (!rs) continue;
+          var hx = "";
           for (var s = 0; s < rs[0]; s++) {
             var b = der[rs[1] + s].toString(16);
             hx += b.length === 1 ? "0" + b : b;
@@ -1040,26 +1090,39 @@
           serial = hx;
           off = rs[1] + rs[0];
         }
-        if (der[off] === 0x30) { var rg = parseAsn1Length(der, off + 1); off = rg[1] + rg[0]; }
+        if (off < tbsEnd && der[off] === 0x30) {
+          var rg = parseAsn1Length(der, off + 1);
+          if (!rg) continue;
+          off = rg[1] + rg[0];
+        }
         var issuer = {};
-        if (der[off] === 0x30) {
+        if (off < tbsEnd && der[off] === 0x30) {
           var ri = parseAsn1Length(der, off + 1);
+          if (!ri) continue;
           issuer = parseX509Name(der.slice(ri[1], ri[1] + ri[0]));
           off = ri[1] + ri[0];
         }
         var notAfter = null;
-        if (der[off] === 0x30) {
-          var rval = parseAsn1Length(der, off + 1), vc = rval[1];
-          var rnb = parseAsn1Length(der, vc + 1);
-          vc = rnb[1] + rnb[0];
-          var rna = parseAsn1Length(der, vc + 1);
-          notAfter = parseAsn1Time(der.slice(rna[1], rna[1] + rna[0]));
-          off = rval[1] + rval[0];
+        if (off < tbsEnd && der[off] === 0x30) {
+          var rval = parseAsn1Length(der, off + 1);
+          if (!rval) continue;
+          var vc = rval[1], valEnd = rval[1] + rval[0];
+          if (vc < valEnd) {
+            var rnb = parseAsn1Length(der, vc + 1);
+            if (rnb && rnb[1] + rnb[0] < valEnd) {
+              vc = rnb[1] + rnb[0];
+              var rna = parseAsn1Length(der, vc + 1);
+              if (rna && rna[1] + rna[0] <= valEnd) {
+                notAfter = parseAsn1Time(der.slice(rna[1], rna[1] + rna[0]));
+              }
+            }
+          }
+          off = valEnd;
         }
         var subject = {};
-        if (der[off] === 0x30) {
+        if (off < tbsEnd && der[off] === 0x30) {
           var rsub = parseAsn1Length(der, off + 1);
-          subject = parseX509Name(der.slice(rsub[1], rsub[1] + rsub[0]));
+          if (rsub) subject = parseX509Name(der.slice(rsub[1], rsub[1] + rsub[0]));
         }
         certs.push({ serial: serial, notAfter: notAfter, issuer: issuer, subject: subject });
       } catch (e) {}
@@ -1069,7 +1132,8 @@
     for (var c = 1; c < certs.length; c++) {
       if (certs[c].notAfter && (!earliest.notAfter || certs[c].notAfter < earliest.notAfter)) earliest = certs[c];
     }
-    var daysLeft = earliest.notAfter ? Math.floor((earliest.notAfter.getTime() - Date.now()) / 86400000) : 0;
+    var hasExpiry = !!(earliest.notAfter && !isNaN(earliest.notAfter.getTime()));
+    var daysLeft = hasExpiry ? Math.floor((earliest.notAfter.getTime() - Date.now()) / 86400000) : null;
     return {
       hasEcdsa: hasEcdsa,
       hasRsa: hasRsa,
@@ -1078,8 +1142,8 @@
       leaf: earliest,
       root: certs[certs.length - 1],
       daysLeft: daysLeft,
-      isExpired: daysLeft < 0,
-      isNearExpiry: daysLeft >= 0 && daysLeft <= 3
+      isExpired: hasExpiry && daysLeft < 0,
+      isNearExpiry: hasExpiry && daysLeft >= 0 && daysLeft <= 3
     };
   }
 
@@ -1123,11 +1187,11 @@
       }
     }
     if (dom.badgeCertExpires) {
-      dom.badgeCertExpires.className = "pill " + (info.isExpired ? "err" : (info.isNearExpiry ? "warn" : "ok"));
-      dom.badgeCertExpires.textContent = info.isExpired ? "Expired" : (info.daysLeft + "d left");
+      dom.badgeCertExpires.className = "pill " + (info.isExpired ? "err" : (info.isNearExpiry ? "warn" : (info.daysLeft === null ? "muted" : "ok")));
+      dom.badgeCertExpires.textContent = info.isExpired ? "Expired" : (info.daysLeft === null ? "Unknown" : (info.daysLeft + "d left"));
     }
     if (dom.lblCertHealthTitle) {
-      dom.lblCertHealthTitle.textContent = info.isExpired ? "Certificate Expired" : (info.isNearExpiry ? "Expiring Soon" : "Certificate Chain Valid");
+      dom.lblCertHealthTitle.textContent = info.isExpired ? "Certificate Expired" : (info.isNearExpiry ? "Expiring Soon" : (info.daysLeft === null ? "Certificate Chain (Expiry Unknown)" : "Certificate Chain Valid"));
     }
     if (dom.lblCertWarning) {
       if (info.isExpired) {
@@ -1225,28 +1289,36 @@
     }
   }
 
-  function loadAllState() {
+  function applyHeroVerdict() {
+    var effective = state.doctorKbErr || state.lastDescLine || "";
+    if (effective) updateVerdictUI(effective);
+  }
+
+  function loadAllState(seq) {
+    var kbStripAwk = 'awk \'BEGIN{pk=0;pem=0} {lo=tolower($0); if(pk){if(lo~/<\\/privatekey>/) pk=0; next} if(lo~/<privatekey[^>]*>/){if(match($0, /algorithm="[^"]+"/)) print substr($0, RSTART, RLENGTH); if(lo!~/<\\/privatekey>/) pk=1; next} if(pem){if($0~/-----END [A-Z0-9 ]*PRIVATE KEY-----/) pem=0; next} if($0~/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/){if($0!~/-----END [A-Z0-9 ]*PRIVATE KEY-----/) pem=1; next} print}\' ' + KEYBOX + ' 2>/dev/null';
     var cmd = [
-      '_man=$(getprop ro.product.manufacturer 2>/dev/null); [ -n "$_man" ] || _man=$(getprop ro.product.vendor.manufacturer 2>/dev/null); echo "DEV_MAN=$_man"',
+      '_man=$(getprop ro.product.manufacturer 2>/dev/null); [ -n "$_man" ] || _man=$(getprop ro.product.vendor.manufacturer 2>/dev/null); [ -n "$_man" ] || _man=$(getprop ro.product.brand 2>/dev/null); echo "DEV_MAN=$_man"',
       '_mdl=$(getprop ro.product.model 2>/dev/null); [ -n "$_mdl" ] || _mdl=$(getprop ro.product.vendor.model 2>/dev/null); [ -n "$_mdl" ] || _mdl=$(getprop ro.product.device 2>/dev/null); echo "DEV_MDL=$_mdl"',
+      '_mkt=$(getprop ro.product.marketname 2>/dev/null); [ -n "$_mkt" ] || _mkt=$(getprop ro.product.vendor.marketname 2>/dev/null); [ -n "$_mkt" ] || _mkt=$(getprop ro.product.odm.marketname 2>/dev/null); [ -n "$_mkt" ] || _mkt=$(getprop ro.config.marketing_name 2>/dev/null); [ -n "$_mkt" ] || _mkt=$(getprop ro.vendor.oplus.market.name 2>/dev/null); [ -n "$_mkt" ] || _mkt=$(getprop ro.vendor.oplus.market.enname 2>/dev/null); [ -n "$_mkt" ] || _mkt=$(getprop ro.vivo.market.name 2>/dev/null); echo "DEV_MKT=$_mkt"',
       '_rel=$(getprop ro.build.version.release 2>/dev/null); _sdk=$(getprop ro.build.version.sdk 2>/dev/null); echo "DEV_REL=$_rel"; echo "DEV_SDK=$_sdk"',
-      '_ksu_name() { _kv=$(/data/adb/ksud -V 2>/dev/null || /data/adb/ksu/bin/ksud -V 2>/dev/null || true); case "$_kv" in *SukiSU*|*sukisu*) echo "SukiSU" ;; *Next*|*next*) echo "KernelSU-Next" ;; *) echo "KernelSU" ;; esac; }',
-      'if [ "${KSU:-}" = "true" ]; then echo "ROOT_MGR=$(_ksu_name)"; elif [ "${APATCH:-}" = "true" ]; then echo "ROOT_MGR=APatch"; elif pidof magiskd >/dev/null 2>&1 || [ -n "${MAGISK_VER:-}" ]; then echo "ROOT_MGR=Magisk"; elif [ -x /data/adb/ksud ] || [ -x /data/adb/ksu/bin/ksud ]; then echo "ROOT_MGR=$(_ksu_name)"; elif [ -x /data/adb/apd ] || [ -x /data/adb/ap/bin/apd ]; then echo "ROOT_MGR=APatch"; elif command -v magisk >/dev/null 2>&1 || [ -x /data/adb/magisk/busybox ]; then echo "ROOT_MGR=Magisk"; elif [ -d /data/adb/ksu ]; then echo "ROOT_MGR=KernelSU"; elif [ -d /data/adb/ap ]; then echo "ROOT_MGR=APatch"; elif [ -d /data/adb/magisk ]; then echo "ROOT_MGR=Magisk"; else echo "ROOT_MGR=Root"; fi',
+      '_pkgs=$(pm list packages 2>/dev/null | sed "s/^package://" | tr "A-Z" "a-z"); _ksu_name() { _kb=""; [ -x /data/adb/ksud ] && _kb=/data/adb/ksud; [ -z "$_kb" ] && [ -x /data/adb/ksu/bin/ksud ] && _kb=/data/adb/ksu/bin/ksud; [ -z "$_kb" ] && _kb=$(command -v ksud 2>/dev/null || true); _kv=$([ -n "$_kb" ] && { "$_kb" -V 2>&1 || "$_kb" --version 2>&1 || true; }); _kv=$(printf "%s %s %s" "$_kv" "${KSU_VARIANT:-}" "${KSU_VER:-}" | tr "A-Z" "a-z"); case "$_kv" in *sukisu*nova*) echo "SukiSU Nova" ;; *sukisu*ultra*) echo "SukiSU Ultra" ;; *sukisu*) echo "SukiSU" ;; *next*|*ksun*) echo "KernelSU-Next" ;; *wildksu*|*wild*) echo "WildKSU" ;; *kowsu*) echo "KowSU" ;; *yukisu*) echo "YukiSU" ;; *rksu*) echo "RKSU" ;; *mksu*) echo "MKSU" ;; *) case " $_pkgs " in *com.sukisu.nova*) echo "SukiSU Nova" ;; *com.sukisu.ultra*) echo "SukiSU Ultra" ;; *com.sukisu.*|*com.shirkneko.sukisu*) echo "SukiSU" ;; *com.rifsxd.ksunext*) echo "KernelSU-Next" ;; *org.kowx712.kowsu*) echo "KowSU" ;; *wildksu*) echo "WildKSU" ;; *yukisu*) echo "YukiSU" ;; *) echo "KernelSU" ;; esac ;; esac; }; _ap_name() { _ab=""; [ -x /data/adb/apd ] && _ab=/data/adb/apd; [ -z "$_ab" ] && [ -x /data/adb/ap/bin/apd ] && _ab=/data/adb/ap/bin/apd; [ -z "$_ab" ] && _ab=$(command -v apd 2>/dev/null || true); _av=$([ -n "$_ab" ] && { "$_ab" -V 2>&1 || true; }); _av=$(printf "%s %s" "$_av" "${APATCH_VER:-}" | tr "A-Z" "a-z"); case "$_av" in *folk*) echo "FolkPatch" ;; *next*) echo "APatch Next" ;; *) case " $_pkgs " in *folkpatch*) echo "FolkPatch" ;; *apatch.next*) echo "APatch Next" ;; *) echo "APatch" ;; esac ;; esac; }; _mg_name() { _mv=$(command -v magisk >/dev/null 2>&1 && magisk -v 2>&1 || true); _mv=$(printf "%s %s" "$_mv" "${MAGISK_VER:-}" | tr "A-Z" "a-z"); case "$_mv" in *kitsune*) echo "Kitsune Mask" ;; *delta*) echo "Magisk Delta" ;; *alpha*) echo "Magisk Alpha" ;; *) case " $_pkgs " in *io.github.huskydg.magisk*) echo "Kitsune Mask" ;; *io.github.vvb2060.magisk*) echo "Magisk Alpha" ;; *) echo "Magisk" ;; esac ;; esac; }',
+      'if [ "${KSU:-}" = "true" ]; then echo "ROOT_MGR=$(_ksu_name)"; elif [ "${APATCH:-}" = "true" ]; then echo "ROOT_MGR=$(_ap_name)"; elif pidof magiskd >/dev/null 2>&1 || [ -n "${MAGISK_VER:-}" ]; then echo "ROOT_MGR=$(_mg_name)"; elif [ -x /data/adb/ksud ] || [ -x /data/adb/ksu/bin/ksud ]; then echo "ROOT_MGR=$(_ksu_name)"; elif [ -x /data/adb/apd ] || [ -x /data/adb/ap/bin/apd ]; then echo "ROOT_MGR=$(_ap_name)"; elif command -v magisk >/dev/null 2>&1 || [ -x /data/adb/magisk/busybox ]; then echo "ROOT_MGR=$(_mg_name)"; elif [ -d /data/adb/ksu ]; then echo "ROOT_MGR=$(_ksu_name)"; elif [ -d /data/adb/ap ]; then echo "ROOT_MGR=$(_ap_name)"; elif [ -d /data/adb/magisk ]; then echo "ROOT_MGR=$(_mg_name)"; else echo "ROOT_MGR=Root"; fi',
       'grep -m1 "^ATTEST_NAME=" ' + MOD + '/attest.sh 2>/dev/null || echo "ATTEST_NAME=TEESimulator-RS"',
       'grep -E "^(version|description)=" ' + MOD + '/module.prop 2>/dev/null',
       'echo "TGT_COUNT=$(grep -cvE "^[[:space:]]*(#|\\[|$)" ' + CFG + '/target.txt 2>/dev/null || echo 0)"',
-      'cat ' + CFG + '/nobi/config 2>/dev/null',
+      'sh ' + STORE + ' dump 2>/dev/null',
       'cat ' + CFG + '/nobi/state 2>/dev/null',
       '[ -s ' + KEYBOX + ' ] && stat -c "KBMETA=%s bytes" ' + KEYBOX + ' 2>/dev/null || echo "KBMETA=None"',
-      'echo "===SPOOF_CONF==="',
+      'echo; echo "===SPOOF_CONF==="',
       'cat ' + CFG + '/nobi/spoof.conf 2>/dev/null',
-      'echo "===ACTIVE_PIF==="',
+      'echo; echo "===ACTIVE_PIF==="',
       'for f in ' + MOD + '/custom.pif.prop ' + MOD + '/pif.prop ' + CFG + '/custom.pif.prop ' + CFG + '/pif.prop; do [ -s "$f" ] && { cat "$f"; break; }; done',
-      'echo "===KEYBOX_XML==="',
-      'cat ' + KEYBOX + ' 2>/dev/null'
+      'echo; echo "===KEYBOX_XML==="',
+      '[ -f ' + KEYBOX + ' ] && ' + kbStripAwk
     ].join("; ");
 
     return ksuExec(cmd, 20000).then(function (r) {
+      if (typeof seq === "number" && seq !== state.refreshSeq) return null;
       var out = r.stdout || "";
       var kbParts = out.split("===KEYBOX_XML===");
       var beforeKb = kbParts[0] || "", xmlPart = (kbParts[1] || "").trim();
@@ -1255,7 +1327,7 @@
       var spoofParts = beforePif.split("===SPOOF_CONF===");
       var metaPart = spoofParts[0] || "", spoofPart = (spoofParts[1] || "").trim();
 
-      var devMan = "", devMdl = "", devRel = "", devSdk = "", rootMgr = "Root";
+      var devMan = "", devMdl = "", devMkt = "", devRel = "", devSdk = "", rootMgr = "Root";
       var kbStDays = "", kbStExp = "", kbStSerials = "";
       metaPart.split("\n").forEach(function (line) {
         line = line.trim();
@@ -1267,6 +1339,7 @@
         switch (k) {
           case "DEV_MAN": devMan = v; break;
           case "DEV_MDL": devMdl = v; break;
+          case "DEV_MKT": devMkt = v; break;
           case "DEV_REL": devRel = v; break;
           case "DEV_SDK": devSdk = v; break;
           case "ROOT_MGR": rootMgr = v; break;
@@ -1275,7 +1348,7 @@
           case "keybox_serials": kbStSerials = v; break;
           case "ATTEST_NAME": if (dom.heroEngineBadge && v) dom.heroEngineBadge.textContent = v; break;
           case "version": if (dom.appVersion && v) dom.appVersion.textContent = v; break;
-          case "description": updateVerdictUI(v); break;
+          case "description": state.lastDescLine = v; applyHeroVerdict(); break;
           case "TGT_COUNT":
             if (dom.tileTagApps) dom.tileTagApps.textContent = v + " Active";
             if (dom.targetCountBadge) dom.targetCountBadge.textContent = v + " Active";
@@ -1313,14 +1386,14 @@
 
       state.rootMgr = rootMgr;
       if (dom.descDenylistGms) {
-        dom.descDenylistGms.textContent = rootMgr === "Magisk"
+        dom.descDenylistGms.textContent = isMagiskMgr(rootMgr)
           ? "Add GMS entries when enforcement is OFF"
           : ("Magisk only · " + rootMgr + " active (use Manager UMount)");
       }
       if (dom.deviceSubtitle) {
-        var devName = (devMan && devMdl && devMdl.toLowerCase().indexOf(devMan.toLowerCase()) === 0)
+        var devName = devMkt || ((devMan && devMdl && devMdl.toLowerCase().indexOf(devMan.toLowerCase()) === 0)
           ? devMdl
-          : ((devMan || devMdl) ? (devMan + " " + devMdl).trim() : "Android Device");
+          : ((devMan || devMdl) ? (devMan + " " + devMdl).trim() : "Android Device"));
         var androidVer = devRel ? ("Android " + devRel) : (devSdk ? ("API " + devSdk) : "");
         dom.deviceSubtitle.textContent = devName + (androidVer ? " · " + androidVer : "") + " · " + rootMgr;
       }
@@ -1352,15 +1425,17 @@
   }
 
   function refreshAll() {
+    var seq = ++state.refreshSeq;
     state._certWrite = false;
     setLinearBusy(true);
-    return Promise.all([loadAllState(), runDoctor()]).then(function () {
-      if (state._certWrite) {
+    return Promise.all([loadAllState(seq), runDoctor(seq)]).then(function () {
+      if (state._certWrite && seq === state.refreshSeq) {
         state._certWrite = false;
-        return Promise.all([loadAllState(), runDoctor()]);
+        var seq2 = ++state.refreshSeq;
+        return Promise.all([loadAllState(seq2), runDoctor(seq2)]);
       }
     }).then(
-      function (res) { setLinearBusy(false); return res; },
+      function (res) { if (seq === state.refreshSeq || !state._certWrite) setLinearBusy(false); return res; },
       function (err) { setLinearBusy(false); throw err; }
     );
   }
@@ -1372,8 +1447,9 @@
     el.className = "health-v" + (level === "err" ? " err" : (level === "warn" ? " warn" : ""));
   }
 
-  function runDoctor() {
+  function runDoctor(seq) {
     return ksuExec("sh " + MOD + "/doctor.sh", 15000).then(function (r) {
+      if (typeof seq === "number" && seq !== state.refreshSeq) return;
       var d = null;
       try { d = JSON.parse((r.stdout || "").trim()); } catch (e) {}
       if (!d) return;
@@ -1439,9 +1515,8 @@
       } else if (state.kbExpiryState) {
         applyCertCardStatus(state.kbExpiryState);
       }
-      if (kbHasErr && dom.heroCard && !dom.heroCard.classList.contains("err-state")) {
-        updateVerdictUI(d.keybox_revoked ? "REVOKED" : (d.keybox_expired ? "EXPIRED" : "FAILED"));
-      }
+      state.doctorKbErr = kbHasErr ? (d.keybox_revoked ? "REVOKED" : (d.keybox_expired ? "EXPIRED" : "FAILED")) : "";
+      applyHeroVerdict();
       if (dom.launchKeybox) dom.launchKeybox.classList.toggle("err-border", kbHasErr);
       if (dom.cardPipelineHealth) dom.cardPipelineHealth.classList.toggle("err-border", !!(kbHasErr || !d.keystore2_injected || !seOk));
       if (dom.badgeCrlStatus) {
@@ -1475,11 +1550,11 @@
       var btn = ev.target && ev.target.closest ? ev.target.closest(".doc-fix-btn") : null;
       if (!btn) return;
       var action = btn.getAttribute("data-fix");
-      if (!action) return;
+      if (!action || !/^[a-z0-9_]+$/.test(action)) return;
       runAction(btn, "Fixing...", function () {
         showToast("Applying Doctor fix (" + action + ")...", "spin");
         logToTerminal("Running Doctor auto-fix: " + action + "...", "warn");
-        return ksuExec("sh " + MOD + "/doctor_fix.sh " + action, 45000).then(function (r) {
+        return ksuExec("sh " + MOD + "/doctor_fix.sh " + shq(action), 45000).then(function (r) {
           var msg = (r.stdout || r.stderr || "").trim();
           if (r.errno === 0 && msg.indexOf("ERR:") === -1) {
             showToast(msg.replace(/^OK:\s*/, "") || ("Fixed: " + action));
@@ -1506,14 +1581,14 @@
     runAction(btn, "Checking...", function () {
       showToast("Checking Google CRL...", "spin");
       logToTerminal("Checking active keybox against Google CRL...", "warn");
-      return ksuExec("sh " + MOD + "/keybox_crl.sh check --fresh ; sh " + MOD + "/status_fetch.sh auto", 35000).then(function (r) {
+      return ksuExec("sh " + MOD + "/keybox_crl.sh check --fresh; _rc=$?; sh " + MOD + "/status_fetch.sh auto >/dev/null 2>&1; (exit $_rc)", 35000).then(function (r) {
         var out = r.stdout || "";
         if (out.indexOf("REVOKED=1") !== -1) {
           showToast("Keybox REVOKED in Google CRL", "err");
           logToTerminal("CRL ALERT: " + out.replace(/\n/g, " "), "err");
-        } else if (out.indexOf("ERROR=") !== -1) {
+        } else if (r.errno !== 0 || out.indexOf("ERROR=") !== -1) {
           showToast("CRL check failed (network)", "err");
-          logToTerminal("CRL check failed: " + out, "err");
+          logToTerminal("CRL check failed: " + (out || r.stderr || ("exit " + r.errno)), "err");
         } else {
           showToast("Keybox not revoked");
           logToTerminal("CRL check passed: serials clean.", "ok");
@@ -1633,14 +1708,24 @@
   if (dom.actSyncKeybox) dom.actSyncKeybox.addEventListener("click", function () { syncKeybox(dom.actSyncKeybox); });
   if (dom.btnTriggerKeyboxSync) dom.btnTriggerKeyboxSync.addEventListener("click", function () { syncKeybox(dom.btnTriggerKeyboxSync); });
 
+  var MAX_PICK_BYTES = 512 * 1024;
   function wireFilePicker(inputEl, onText) {
     if (!inputEl) return;
     inputEl.addEventListener("change", function () {
       var file = inputEl.files && inputEl.files[0];
       if (!file) return;
+      if (file.size > MAX_PICK_BYTES) {
+        showToast("File too large (max 512 KB)", "err");
+        inputEl.value = "";
+        return;
+      }
       var reader = new FileReader();
       reader.onload = function () {
         onText(String(reader.result || ""), file.name);
+        inputEl.value = "";
+      };
+      reader.onerror = function () {
+        showToast("Failed to read file", "err");
         inputEl.value = "";
       };
       reader.readAsText(file);
@@ -1670,7 +1755,7 @@
   if (dom.btnImportKeyboxXml) {
     dom.btnImportKeyboxXml.addEventListener("click", function () {
       var xml = dom.kbPasteInput ? dom.kbPasteInput.value.trim() : "";
-      if (!xml || xml.indexOf("<PrivateKey") === -1 || xml.indexOf("<Certificate") === -1) {
+      if (!xml || !/<(?:AndroidAttestation|Keybox)\b/i.test(xml) || xml.indexOf("<PrivateKey") === -1 || xml.indexOf("<Certificate") === -1) {
         showToast("Provide a complete keybox.xml", "err");
         return;
       }
@@ -1679,21 +1764,21 @@
         var tmpKb = CFG + "/nobi/tmp/import.keybox.xml";
         var cmd = [
           "mkdir -p " + CFG + "/nobi/tmp",
-          "printf '%s\\n' " + shq(xml) + " > " + tmpKb + " && mv -f " + tmpKb + " " + KEYBOX + " && chmod 600 " + KEYBOX,
+          "printf '%s\\n' " + shq(xml) + " > " + tmpKb + " && mv -f " + tmpKb + " " + KEYBOX + " && chmod 600 " + KEYBOX + " && echo INSTALL_OK=1",
           "sh " + STORE + " set custom_keybox 1",
           "sh " + STORE + " state-set-multi keybox_revoked 0 keybox_revoked_reason '' keybox_revoked_serial '' keybox_crl_checked '' keybox_days_left '' keybox_expiry '' keybox_serials '' keybox_name 'Custom Local Keybox'",
-          "sh " + MOD + "/keybox_crl.sh check --fresh",
-          "sh " + MOD + "/status_fetch.sh auto",
-          "[ -f " + MOD + "/attest.sh ] && (. " + MOD + "/attest.sh 2>/dev/null && command -v attest_notify >/dev/null 2>&1 && attest_notify) >/dev/null 2>&1 || :",
-          "sh " + STORE + " as_killpi"
-        ].join(" ; ");
+          "sh " + MOD + "/keybox_crl.sh check --fresh || true",
+          "sh " + MOD + "/status_fetch.sh auto >/dev/null 2>&1 || true",
+          "[ -f " + MOD + "/attest.sh ] && (. " + MOD + "/attest.sh 2>/dev/null && command -v attest_notify >/dev/null 2>&1 && attest_notify) >/dev/null 2>&1 || true",
+          "sh " + STORE + " as_killpi >/dev/null 2>&1 || true"
+        ].join(" && ");
         state.lastSyncedCertSig = null;
         state.lastParsedXml = "";
         return ksuExec(cmd, 35000).then(function (r) {
           var out = r.stdout || "";
-          if (r.errno !== 0 && (r.stderr || "").indexOf("timeout") !== -1) {
-            showToast("Custom keybox install timed out", "err");
-            logToTerminal("Custom keybox install timed out.", "err");
+          if (out.indexOf("INSTALL_OK=1") === -1) {
+            showToast("Custom keybox install failed", "err");
+            logToTerminal((r.stderr || out || "Custom keybox install failed.").trim(), "err");
             return;
           }
           if (dom.kbPasteInput) dom.kbPasteInput.value = "";
@@ -1732,6 +1817,43 @@
   }
   if (dom.actCollectLogs) dom.actCollectLogs.addEventListener("click", function () { exportLogs(dom.actCollectLogs); });
   if (dom.btnEngineLogs) dom.btnEngineLogs.addEventListener("click", function () { exportLogs(dom.btnEngineLogs); });
+  function askConfirm(message, okLabel) {
+    return new Promise(function (resolve) {
+      var overlay = document.createElement("div");
+      overlay.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.56);display:flex;align-items:center;justify-content:center;padding:20px;";
+      var box = document.createElement("div");
+      box.style.cssText = "width:100%;max-width:340px;background:var(--nobi-surface-high,#1e2330);color:var(--nobi-on-surface,#e8eaf0);border:1px solid var(--nobi-outline,rgba(255,255,255,0.14));border-radius:20px;padding:20px;box-shadow:0 16px 40px rgba(0,0,0,0.45);";
+      var txt = document.createElement("p");
+      txt.style.cssText = "margin:0 0 18px;font-size:14px;line-height:1.45;";
+      txt.textContent = message;
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:10px;justify-content:flex-end;";
+      var btnCancel = document.createElement("button");
+      btnCancel.type = "button";
+      btnCancel.className = "btn btn-outlined";
+      btnCancel.style.width = "auto";
+      btnCancel.textContent = "Cancel";
+      var btnOk = document.createElement("button");
+      btnOk.type = "button";
+      btnOk.className = "btn btn-primary";
+      btnOk.style.width = "auto";
+      btnOk.textContent = okLabel || "Confirm";
+      var done = function (val) {
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        resolve(val);
+      };
+      btnCancel.addEventListener("click", function () { done(false); });
+      btnOk.addEventListener("click", function () { done(true); });
+      overlay.addEventListener("click", function (ev) { if (ev.target === overlay) done(false); });
+      row.appendChild(btnCancel);
+      row.appendChild(btnOk);
+      box.appendChild(txt);
+      box.appendChild(row);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+    });
+  }
+
   if (dom.actJoinTelegram) {
     dom.actJoinTelegram.addEventListener("click", function () {
       var tgUrl = "https://t.me/Nobi_Integrity_Fix";
@@ -1741,14 +1863,21 @@
           showToast("Opening @Nobi_Integrity_Fix");
           return;
         }
-        var cmd = 'am start --user 0 -a android.intent.action.VIEW -d "' + tgUrl + '" >/dev/null 2>&1 || am start -a android.intent.action.VIEW -d "' + tgUrl + '" >/dev/null 2>&1';
+        var qUrl = shq(tgUrl);
+        var cmd = '_out=$(am start --user 0 -a android.intent.action.VIEW -d ' + qUrl + ' 2>&1); _rc=$?; ' +
+          'if [ "$_rc" -ne 0 ] || printf "%s" "$_out" | grep -qiE "Error:|Exception|does not exist|unable to resolve"; then ' +
+          '_out=$(am start -a android.intent.action.VIEW -d ' + qUrl + ' 2>&1); _rc=$?; fi; ' +
+          'printf "%s" "$_out"; ' +
+          'if [ "$_rc" -ne 0 ] || printf "%s" "$_out" | grep -qiE "Error:|Exception|does not exist|unable to resolve"; then (exit 1); fi';
         return ksuExec(cmd, 15000).then(function (r) {
           if (r.errno === 0) {
             showToast("Opening @Nobi_Integrity_Fix");
             logToTerminal("Opened Telegram channel: " + tgUrl, "ok");
           } else {
-            try { window.open(tgUrl, "_blank", "noopener,noreferrer"); } catch (e) {}
-            showToast("Open @Nobi_Integrity_Fix in Telegram", "warn");
+            var opened = null;
+            try { opened = window.open(tgUrl, "_blank", "noopener,noreferrer"); } catch (e) {}
+            logToTerminal("am start failed: " + ((r.stdout || r.stderr || "").trim() || ("exit " + r.errno)), "warn");
+            showToast(opened ? "Opening @Nobi_Integrity_Fix" : "Open t.me/Nobi_Integrity_Fix in Telegram", "warn");
           }
         });
       });
@@ -1759,7 +1888,8 @@
     if (!dom.selBackupArchive) return;
     if (state.backupsLoaded && !force) return;
     ksuExecDeferred("sh " + MOD + "/backup_ctl.sh list", 15000).then(function (r) {
-      state.backupsLoaded = true;
+      if (r.errno === 0) state.backupsLoaded = true;
+      else { showToast("Could not list backups", "err"); return; }
       var list = (r.stdout || "").trim().split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
       dom.selBackupArchive.innerHTML = "";
       if (!list.length) {
@@ -1797,41 +1927,45 @@
     dom.btnRestoreConfig.addEventListener("click", function () {
       var arc = dom.selBackupArchive ? dom.selBackupArchive.value : "";
       if (!arc) { showToast("No backup selected", "warn"); return; }
-      if (!confirm("Restore settings and targets from " + arc.split("/").pop() + "?")) return;
-      runAction(dom.btnRestoreConfig, "Restoring...", function () {
-        showToast("Restoring backup archive...", "spin");
-        return ksuExec("sh " + MOD + "/backup_ctl.sh restore " + shq(arc), 35000).then(function (r) {
-          var out = (r.stdout || "").trim();
-          if (r.errno === 0 && out.indexOf("ERR:") === -1) {
-            showToast("Backup restored");
-            logToTerminal(out, "ok");
-            state.targetsLoaded = false;
-            state.backupsLoaded = false;
-            state.systemPkgsLoaded = false;
-            return refreshAll();
-          }
-          showToast("Restore failed", "err");
-          logToTerminal(out || "Backup restore failed.", "err");
+      askConfirm("Restore settings and targets from " + arc.split("/").pop() + "?", "Restore").then(function (yes) {
+        if (!yes) return;
+        runAction(dom.btnRestoreConfig, "Restoring...", function () {
+          showToast("Restoring backup archive...", "spin");
+          return ksuExec("sh " + MOD + "/backup_ctl.sh restore " + shq(arc), 35000).then(function (r) {
+            var out = (r.stdout || "").trim();
+            if (r.errno === 0 && out.indexOf("ERR:") === -1) {
+              showToast("Backup restored");
+              logToTerminal(out, "ok");
+              state.targetsLoaded = false;
+              state.backupsLoaded = false;
+              state.systemPkgsLoaded = false;
+              return refreshAll();
+            }
+            showToast("Restore failed", "err");
+            logToTerminal(out || "Backup restore failed.", "err");
+          });
         });
       });
     });
   }
   if (dom.btnResetDefaults) {
     dom.btnResetDefaults.addEventListener("click", function () {
-      if (!confirm("Reset all Nobi settings, spoof.conf overrides, and custom targets to defaults? (Your active keybox.xml is preserved.)")) return;
-      runAction(dom.btnResetDefaults, "Resetting...", function () {
-        showToast("Resetting module defaults...", "spin");
-        return ksuExec("sh " + MOD + "/reset_defaults.sh", 30000).then(function (r) {
-          if (r.errno === 0) {
-            showToast("Reset to defaults");
-            logToTerminal("Reset settings to defaults.", "ok");
-            state.targetsLoaded = false;
-            state.backupsLoaded = false;
-            state.systemPkgsLoaded = false;
-            return refreshAll();
-          }
-          showToast("Reset failed", "err");
-          logToTerminal((r.stderr || r.stdout || "Reset failed").trim(), "err");
+      askConfirm("Reset all Nobi settings, spoof.conf overrides, and custom targets to defaults? (Your active keybox.xml is preserved.)", "Reset").then(function (yes) {
+        if (!yes) return;
+        runAction(dom.btnResetDefaults, "Resetting...", function () {
+          showToast("Resetting module defaults...", "spin");
+          return ksuExec("sh " + MOD + "/reset_defaults.sh", 30000).then(function (r) {
+            if (r.errno === 0) {
+              showToast("Reset to defaults");
+              logToTerminal("Reset settings to defaults.", "ok");
+              state.targetsLoaded = false;
+              state.backupsLoaded = false;
+              state.systemPkgsLoaded = false;
+              return refreshAll();
+            }
+            showToast("Reset failed", "err");
+            logToTerminal((r.stderr || r.stdout || "Reset failed").trim(), "err");
+          });
         });
       });
     });
@@ -1978,7 +2112,7 @@
         showToast("Applying custom fingerprint...", "spin");
         var tmpPath = CFG + "/nobi/tmp/custom_input.pif.prop";
         var cmd = "mkdir -p " + CFG + "/nobi/tmp && printf '%s\\n' " + shq(content) + " > " + tmpPath +
-          " && sh " + MOD + "/import_pif.sh " + tmpPath + " ; rm -f " + tmpPath;
+          " && sh " + MOD + "/import_pif.sh " + tmpPath + "; _rc=$?; rm -f " + tmpPath + "; (exit $_rc)";
         return ksuExec(cmd, 30000).then(function (r) {
           if (r.errno === 0 && (r.stdout || "").indexOf("ERR:") === -1) {
             showToast("Fingerprint applied");
@@ -1986,6 +2120,7 @@
             return refreshAll();
           }
           showToast("Import failed", "err");
+          logToTerminal((r.stdout || r.stderr || "Import failed").trim(), "err");
         });
       });
     });
@@ -1995,6 +2130,11 @@
     var ps = clearAll ? "" : (dom.patchSystemInput ? dom.patchSystemInput.value.trim() : "");
     var pv = clearAll ? "" : (dom.patchVendorInput ? dom.patchVendorInput.value.trim() : "");
     var pb = clearAll ? "" : (dom.patchBootInput ? dom.patchBootInput.value.trim() : "");
+    var dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    if (!clearAll && ((ps && !dateRe.test(ps)) || (pv && !dateRe.test(pv)) || (pb && !dateRe.test(pb)))) {
+      showToast("Use YYYY-MM-DD format for patch dates", "err");
+      return Promise.resolve();
+    }
     if (clearAll) {
       if (dom.patchSystemInput) dom.patchSystemInput.value = "";
       if (dom.patchVendorInput) dom.patchVendorInput.value = "";
@@ -2002,10 +2142,14 @@
     }
     var cmd = "sh " + STORE + " set-multi patch_system " + shq(ps) + " patch_vendor " + shq(pv) + " patch_boot " + shq(pb) +
       " && sh " + MOD + "/sync_patch.sh boot";
-    return ksuExec(cmd, 20000).then(function () {
-      showToast(clearAll ? "Partition patches reset to Auto" : "Partition patches synced");
-      logToTerminal("Partition patches updated (sys=" + (ps || "auto") + ", ven=" + (pv || "auto") + ", boot=" + (pb || "auto") + ")", "ok");
-      return refreshAll();
+    return ksuExec(cmd, 20000).then(function (r) {
+      if (r.errno === 0) {
+        showToast(clearAll ? "Partition patches reset to Auto" : "Partition patches synced");
+        logToTerminal("Partition patches updated (sys=" + (ps || "auto") + ", ven=" + (pv || "auto") + ", boot=" + (pb || "auto") + ")", "ok");
+        return refreshAll();
+      }
+      showToast("Failed to sync partition patches", "err");
+      logToTerminal((r.stderr || r.stdout || "Patch sync failed").trim(), "err");
     });
   }
   if (dom.btnSavePartitionPatches) dom.btnSavePartitionPatches.addEventListener("click", function () { runAction(dom.btnSavePartitionPatches, "Syncing...", function () { return savePartitionPatches(false); }); });
@@ -2039,8 +2183,12 @@
     if (!dom.appListContainer) return;
     if (state.targetsLoaded && !force) return;
     if (!state.installedPkgs.length) showTargetSkeleton(4);
-    var cmd = 'cat ' + CFG + '/target.txt 2>/dev/null; echo "===KBLIST==="; sh ' + MOD + '/target_ctl.sh kb-list 2>/dev/null; echo "===SPLIT==="; pm list packages -3 2>/dev/null | sed "s/^package://" | sort -u';
+    var cmd = 'cat ' + CFG + '/target.txt 2>/dev/null; echo; echo "===KBLIST==="; sh ' + MOD + '/target_ctl.sh kb-list 2>/dev/null; echo; echo "===SPLIT==="; pm list packages -3 2>/dev/null | sed "s/^package://" | sort -u';
     ksuExecDeferred(cmd, 25000).then(function (r) {
+      if (r.errno !== 0) {
+        showToast("Failed to load target list", "err");
+        return;
+      }
       var kbSplit = (r.stdout || "").split("===KBLIST===");
       var targetRaw = kbSplit[0] || "", rest = kbSplit[1] || "";
       var parts = rest.split("===SPLIT===");
@@ -2075,7 +2223,7 @@
         var pkg = line.trim();
         if (pkg && state.installedPkgs.indexOf(pkg) === -1) state.installedPkgs.push(pkg);
       });
-      state.targetsLoaded = true;
+      if (r.errno === 0) state.targetsLoaded = true;
       updateTargetCount();
       renderTargetApps();
     });
@@ -2085,8 +2233,13 @@
     if (state.systemPkgsLoaded) { renderTargetApps(); return; }
     showTargetSkeleton(5);
     ksuExecDeferred('pm list packages -s 2>/dev/null | sed "s/^package://" | sort -u', 20000).then(function (r) {
+      if (r.errno !== 0) {
+        showToast("Failed to load system apps", "err");
+        renderTargetApps();
+        return;
+      }
       state.systemPkgs = (r.stdout || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
-      state.systemPkgsLoaded = true;
+      if (r.errno === 0) state.systemPkgsLoaded = true;
       renderTargetApps();
     });
   }
@@ -2186,6 +2339,16 @@
         logToTerminal("Target " + pkg + " -> " + mode, "ok");
         showToast(formatAppName(pkg) + ": " + mode);
       } else {
+        if (prevMode === "off") {
+          delete state.targetModeMap[pkg];
+          var ri = state.targetPkgs.indexOf(pkg);
+          if (ri !== -1) state.targetPkgs.splice(ri, 1);
+        } else {
+          state.targetModeMap[pkg] = prevMode;
+          if (state.targetPkgs.indexOf(pkg) === -1) state.targetPkgs.push(pkg);
+        }
+        updateTargetCount();
+        renderTargetApps();
         showToast("Failed to update target", "err");
       }
     });
@@ -2209,11 +2372,16 @@
       if (!sel) return;
       var pkg = sel.getAttribute("data-kb-pkg");
       var kb = sel.value || "keybox.xml";
+      var prevKb = state.targetKbMap[pkg] || "keybox.xml";
       state.targetKbMap[pkg] = kb;
       ksuExecDeferred("sh " + MOD + "/target_ctl.sh set-kb " + shq(pkg) + " " + shq(kb), 25000).then(function (r) {
         if (r.errno === 0) {
           logToTerminal("Keybox for " + pkg + " -> " + kb, "ok");
           showToast(formatAppName(pkg) + " -> " + kb);
+        } else {
+          state.targetKbMap[pkg] = prevKb;
+          sel.value = prevKb;
+          showToast("Failed to assign keybox", "err");
         }
       });
     });
@@ -2278,10 +2446,14 @@
       var rawName = dom.perAppKbNameInput ? dom.perAppKbNameInput.value.trim() : "";
       var xml = dom.perAppKbXmlInput ? dom.perAppKbXmlInput.value.trim() : "";
       if (!rawName || !xml) { showToast("Enter filename and XML content", "warn"); return; }
+      if (!/<(?:AndroidAttestation|Keybox)\b/i.test(xml) || xml.indexOf("<PrivateKey") === -1 || xml.indexOf("<Certificate") === -1) {
+        showToast("Provide a complete keybox.xml", "err");
+        return;
+      }
       runAction(dom.btnImportPerAppKb, "Importing...", function () {
         var tmpFile = CFG + "/nobi/tmp/perapp.xml";
         var cmd = "mkdir -p " + CFG + "/nobi/tmp && printf '%s\\n' " + shq(xml) + " > " + tmpFile +
-          " && sh " + MOD + "/target_ctl.sh import-kb " + shq(rawName) + " " + tmpFile + " ; rm -f " + tmpFile;
+          " && sh " + MOD + "/target_ctl.sh import-kb " + shq(rawName) + " " + tmpFile + "; _rc=$?; rm -f " + tmpFile + "; (exit $_rc)";
         return ksuExec(cmd, 25000).then(function (r) {
           var out = (r.stdout || "").trim();
           if (r.errno === 0 && out.indexOf("ERR:") === -1) {
@@ -2304,7 +2476,7 @@
     applyAppearance(state.theme, state.palette);
     setBootSkeleton(true);
     var stopSkel = function () { setBootSkeleton(false); };
-    logToTerminal("Nobi Integrity Fix v1.0.6 initialized.", "ok");
+    logToTerminal("Nobi Integrity Fix v1.0.7 initialized.", "ok");
 
     if (typeof ksu !== "undefined" && ksu.exec) {
       refreshAll().then(stopSkel, stopSkel);

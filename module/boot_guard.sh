@@ -125,9 +125,53 @@ _bg_diagnose_stage() {
 }
 
 _bg_redact_stream() {
-    sed -E \
-        -e 's/([?&]([Ss][Ee][Cc][Rr][Ee][Tt]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn]|[Kk][Ee][Yy])=)[^&[:space:]'\''"]+/\1[REDACTED]/g' \
-        -e 's/(([Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]):[[:space:]]*)[^[:space:]]+/\1[REDACTED]/g' \
+    _bg_ak=$(command -v as_get >/dev/null 2>&1 && as_get keybox_api_key 2>/dev/null)
+    _bg_tk=$(command -v as_get >/dev/null 2>&1 && as_get github_token 2>/dev/null)
+    CL_AK="$_bg_ak" CL_TK="$_bg_tk" awk '
+        function redact_all(line, sec, rep,   out, slen, idx) {
+            slen = length(sec)
+            if (slen < 6) return line
+            out = ""
+            while ((idx = index(line, sec)) > 0) {
+                out = out substr(line, 1, idx - 1) rep
+                line = substr(line, idx + slen)
+            }
+            return out line
+        }
+        BEGIN {
+            ak = ENVIRON["CL_AK"]
+            tk = ENVIRON["CL_TK"]
+            in_pk = 0
+            in_pem = 0
+        }
+        {
+            if (in_pk) {
+                if (tolower($0) ~ /<\/privatekey>/) in_pk = 0
+                next
+            }
+            if (tolower($0) ~ /<privatekey[^>]*>/) {
+                if (tolower($0) !~ /<\/privatekey>/) in_pk = 1
+                print "<PrivateKey>[REDACTED_PRIVATE_KEY]</PrivateKey>"
+                next
+            }
+            if (in_pem) {
+                if ($0 ~ /-----END [A-Z0-9 ]*PRIVATE KEY-----/) in_pem = 0
+                next
+            }
+            if ($0 ~ /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/) {
+                if ($0 !~ /-----END [A-Z0-9 ]*PRIVATE KEY-----/) in_pem = 1
+                print "[REDACTED_PRIVATE_KEY]"
+                next
+            }
+            $0 = redact_all($0, ak, "[REDACTED_API_KEY]")
+            $0 = redact_all($0, tk, "[REDACTED_TOKEN]")
+            print
+        }
+    ' | sed -E \
+        -e 's/([?&]([Ss][Ee][Cc][Rr][Ee][Tt]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Aa][Cc][Cc][Ee][Ss][Ss]_?[Tt][Oo][Kk][Ee][Nn]|[Aa][Uu][Tt][Hh]_?[Tt][Oo][Kk][Ee][Nn]|[Tt][Oo][Kk][Ee][Nn]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Ss][Ii][Gg])=)[^&[:space:]'\''"]+/\1[REDACTED]/g' \
+        -e 's#(https?://)[^/@[:space:]'\''"]+:[^/@[:space:]'\''"]+@#\1[REDACTED]@#g' \
+        -e 's/(([Pp][Rr][Oo][Xx][Yy]-)?[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]|[Xx]-[Aa][Uu][Tt][Hh]-[Tt][Oo][Kk][Ee][Nn]|([Ss][Ee][Tt]-)?[Cc][Oo][Oo][Kk][Ii][Ee]):[[:space:]]*[^"'\''}]+/\1: [REDACTED]/g' \
+        -e 's/(^|[^A-Za-z0-9_])(["'\'']?([Aa][Cc][Cc][Ee][Ss][Ss]_?[Tt][Oo][Kk][Ee][Nn]|[Aa][Uu][Tt][Hh]_?[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Cc][Ll][Ii][Ee][Nn][Tt]_?[Ss][Ee][Cc][Rr][Ee][Tt]|[Gg][Ii][Tt][Hh][Uu][Bb]_?[Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Ss][Ii][Gg])["'\'']?[[:space:]]*[:=][[:space:]]*["'\'']?)[^[:space:]&"'\'',;}]+/\1\2[REDACTED]/g' \
         -e 's/ghp_[A-Za-z0-9_]+/ghp_[REDACTED]/g' \
         -e 's/github_pat_[A-Za-z0-9_]+/github_pat_[REDACTED]/g' \
         -e 's/kbh_[A-Za-z0-9_-]+/kbh_[REDACTED]/g'
@@ -244,7 +288,7 @@ _bg_set_guard_desc() {
     [ -f "$_prop" ] || return 0
     _want="description=🛑 [BOOTLOOP GUARD] Disabled after boot fail (${1:-boot}) · See Download/Nobi_Crash_Report_*.txt"
     _tmp="${_prop}.tmp.$$"
-    awk -v new="$_want" '!done && /^description=/ { print new; done=1; next } { print }' "$_prop" > "$_tmp" 2>/dev/null && mv -f "$_tmp" "$_prop" || rm -f "$_tmp" 2>/dev/null
+    BG_DESC="$_want" awk '!done && /^description=/ { print ENVIRON["BG_DESC"]; done=1; next } { print }' "$_prop" > "$_tmp" 2>/dev/null && mv -f "$_tmp" "$_prop" || rm -f "$_tmp" 2>/dev/null
 }
 
 bg_begin() {
@@ -299,7 +343,12 @@ bg_is_tripped() {
 bg_mirror_sdcard() {
     _mp=$(_bg_get mirror_pending)
     _lr=$(_bg_get last_report)
-    [ "$_mp" = "1" ] && [ -s "$_lr" ] || return 0
+    case "$_lr" in
+        "$BG_CRASH_DIR"/crash_*.log) ;;
+        *) return 1 ;;
+    esac
+    case "$_lr" in *..*|*' '*) return 1 ;; esac
+    [ "$_mp" = "1" ] && [ -f "$_lr" ] && [ ! -L "$_lr" ] && [ -s "$_lr" ] || return 0
 
     _dl="/sdcard/Download"
     _i=0

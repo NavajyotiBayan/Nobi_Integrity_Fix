@@ -58,6 +58,28 @@ if ! grep -q '^FINGERPRINT=google/' "$TMP" 2>/dev/null && \
     exit 1
 fi
 
+# Reject unsafe shell metacharacters or control bytes in any prop key/value.
+if ! awk '
+    {
+        line = $0
+        sub(/\r$/, "", line)
+        if (line ~ /^[[:space:]]*$/ || line ~ /^[[:space:]]*#/) next
+        eq = index(line, "=")
+        if (eq <= 1) exit 1
+        k = substr(line, 1, eq - 1)
+        v = substr(line, eq + 1)
+        sub(/^[[:space:]]+/, "", k); sub(/[[:space:]]+$/, "", k)
+        sub(/[[:space:]]+#.*$/, "", v)
+        sub(/[[:space:]]+$/, "", v)
+        if (k !~ /^[A-Za-z0-9_.*-]+$/) exit 1
+        if (v !~ /^[A-Za-z0-9_.:\/+ ,=-]*$/) exit 1
+    }
+' "$TMP"; then
+    echo "ERR: unsafe or invalid characters in fingerprint file"
+    rm -f "$TMP"
+    exit 1
+fi
+
 if engine_install_pif "$TMP"; then
     # An imported fingerprint is a custom pif, the fingerprint counterpart of a
     # custom keybox: turn the auto fingerprint refresh OFF so the next boot /

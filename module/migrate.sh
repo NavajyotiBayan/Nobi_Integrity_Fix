@@ -25,17 +25,114 @@ until [ -z "$1" -o -f "$1" ]; do
 done;
 
 grep_get_prop() {
-  grep -m1 "$1=" "$2" | cut -d= -f2 | cut -d\# -f1 | sed 's/[[:space:]]*$//';
+  MG_KEY="$1" awk '
+    BEGIN { k = ENVIRON["MG_KEY"]; gsub(/\./, "\\.", k) }
+    /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
+    {
+      line = $0
+      sub(/\r$/, "", line)
+      eq = index(line, "=")
+      if (eq <= 1) next
+      key = substr(line, 1, eq - 1)
+      sub(/^[[:space:]]+/, "", key); sub(/[[:space:]]+$/, "", key)
+      if (key == k || (ENVIRON["MG_KEY"] ~ /\./ && key ~ ("(^|\\.)" k "$")) || (ENVIRON["MG_KEY"] == "api_level" && key ~ /api_level$/) || (ENVIRON["MG_KEY"] == "security_patch" && key ~ /security_patch$/)) {
+        val = substr(line, eq + 1)
+        sub(/#.*$/, "", val)
+        sub(/[[:space:]]+$/, "", val)
+        print val
+        exit
+      }
+    }
+  ' "$2";
 }
 grep_check_prop() {
-  grep -q "$1" "$2" && [ "$(grep_get_prop "$1" "$2")" ];
+  [ -n "$(grep_get_prop "$1" "$2")" ];
 }
 grep_get_json() {
-  eval set -- "$(cat "$2" | tr -d '\r\n' | grep -m1 -o "$1"'".*' | cut -d: -f2- | sed 's|//|#|g')";
-  echo "$1" | sed -e 's|"|\\\\\\"|g' -e 's|[,}]*$||';
+  MG_KEY="$1" awk '
+    BEGIN { k = ENVIRON["MG_KEY"]; gsub(/\./, "\\.", k); line = "" }
+    { line = line $0 }
+    END {
+      gsub(/\r|\n/, "", line)
+      pat = "\"[^\"]*" k "\"[[:space:]]*:[[:space:]]*"
+      if (match(line, pat)) {
+        rest = substr(line, RSTART + RLENGTH)
+        if (substr(rest, 1, 1) == "\"") {
+          out = ""
+          i = 2; n = length(rest)
+          while (i <= n) {
+            ch = substr(rest, i, 1)
+            if (ch == "\\" && i < n) {
+              out = out substr(rest, i, 2)
+              i += 2
+            } else if (ch == "\"") {
+              break
+            } else {
+              out = out ch
+              i++
+            }
+          }
+          print out
+        } else if (match(rest, /^(true|false|null|-?[0-9]+(\.[0-9]+)?)/)) {
+          print substr(rest, RSTART, RLENGTH)
+        }
+      }
+    }
+  ' "$2";
 }
 grep_check_json() {
-  grep -q "$1" "$2" && [ "$(grep_get_json "$1" "$2")" ];
+  [ -n "$(grep_get_json "$1" "$2")" ];
+}
+set_field() {
+  case "$1" in
+    MANUFACTURER) MANUFACTURER="$2" ;;
+    MODEL) MODEL="$2" ;;
+    FINGERPRINT) FINGERPRINT="$2" ;;
+    BRAND) BRAND="$2" ;;
+    PRODUCT) PRODUCT="$2" ;;
+    DEVICE) DEVICE="$2" ;;
+    RELEASE) RELEASE="$2" ;;
+    ID) ID="$2" ;;
+    INCREMENTAL) INCREMENTAL="$2" ;;
+    TYPE) TYPE="$2" ;;
+    TAGS) TAGS="$2" ;;
+    SECURITY_PATCH) SECURITY_PATCH="$2" ;;
+    DEVICE_INITIAL_SDK_INT) DEVICE_INITIAL_SDK_INT="$2" ;;
+    spoofBuild) spoofBuild="$2" ;;
+    spoofProps) spoofProps="$2" ;;
+    spoofProvider) spoofProvider="$2" ;;
+    spoofSignature) spoofSignature="$2" ;;
+    spoofVendingFinger) spoofVendingFinger="$2" ;;
+    spoofVendingSdk) spoofVendingSdk="$2" ;;
+    verboseLogs) verboseLogs="$2" ;;
+  esac;
+}
+get_field() {
+  case "$1" in
+    MANUFACTURER) printf '%s' "$MANUFACTURER" ;;
+    MODEL) printf '%s' "$MODEL" ;;
+    FINGERPRINT) printf '%s' "$FINGERPRINT" ;;
+    BRAND) printf '%s' "$BRAND" ;;
+    PRODUCT) printf '%s' "$PRODUCT" ;;
+    DEVICE) printf '%s' "$DEVICE" ;;
+    RELEASE) printf '%s' "$RELEASE" ;;
+    ID) printf '%s' "$ID" ;;
+    INCREMENTAL) printf '%s' "$INCREMENTAL" ;;
+    TYPE) printf '%s' "$TYPE" ;;
+    TAGS) printf '%s' "$TAGS" ;;
+    SECURITY_PATCH) printf '%s' "$SECURITY_PATCH" ;;
+    DEVICE_INITIAL_SDK_INT) printf '%s' "$DEVICE_INITIAL_SDK_INT" ;;
+    spoofBuild) printf '%s' "$spoofBuild" ;;
+    spoofProps) printf '%s' "$spoofProps" ;;
+    spoofProvider) printf '%s' "$spoofProvider" ;;
+    spoofSignature) printf '%s' "$spoofSignature" ;;
+    spoofVendingFinger) printf '%s' "$spoofVendingFinger" ;;
+    spoofVendingSdk) printf '%s' "$spoofVendingSdk" ;;
+    verboseLogs) printf '%s' "$verboseLogs" ;;
+  esac;
+}
+_json_val() {
+  printf '%s' "$1" | awk '{ gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); printf "%s", $0 }'
 }
 grep_get_config() {
   local target="$FILE";
@@ -90,7 +187,7 @@ FPFIELDS="BRAND PRODUCT DEVICE RELEASE ID INCREMENTAL TYPE TAGS";
 ALLFIELDS="MANUFACTURER MODEL FINGERPRINT $FPFIELDS SECURITY_PATCH DEVICE_INITIAL_SDK_INT";
 
 for FIELD in $ALLFIELDS; do
-  eval $FIELD=\"$(grep_get_config $FIELD)\";
+  set_field "$FIELD" "$(grep_get_config "$FIELD")";
 done;
 
 if [ -n "$FINGERPRINT" ] && ! grep_check_config build.fingerprint; then
@@ -128,7 +225,21 @@ $(grep_get_config FINGERPRINT)
 EOF
   i=1;
   for FIELD in $FPFIELDS; do
-    eval [ -z \"\$$FIELD\" -o \"$OVERRIDE\" ] \&\& $FIELD=\"\$F$i\";
+    _cur="$(get_field "$FIELD")";
+    case "$i" in
+      1) _fv="$F1" ;;
+      2) _fv="$F2" ;;
+      3) _fv="$F3" ;;
+      4) _fv="$F4" ;;
+      5) _fv="$F5" ;;
+      6) _fv="$F6" ;;
+      7) _fv="$F7" ;;
+      8) _fv="$F8" ;;
+      *) _fv="" ;;
+    esac;
+    if [ -z "$_cur" ] || [ -n "$OVERRIDE" ]; then
+      set_field "$FIELD" "$_fv";
+    fi;
     i=$((i+1));
   done;
 fi;
@@ -157,11 +268,23 @@ keep_advanced() {
   if grep -qE "verboseLogs|VERBOSE_LOGS" "$1"; then
     item "Retaining existing configuration ...";
     ADVANCED=1;
-    grep_check_config VERBOSE_LOGS "$1" && verboseLogs="$(grep_get_config VERBOSE_LOGS "$1")";
+    if grep_check_config VERBOSE_LOGS "$1"; then
+      _vl="$(grep_get_config VERBOSE_LOGS "$1")";
+      case "$_vl" in
+        ''|*[!0-9]*) ;;
+        *) verboseLogs="$_vl" ;;
+      esac;
+    fi;
     for SETTING in $ADVSETTINGS; do
-      eval grep_check_config $SETTING \"$1\" \&\& $SETTING=\"$(grep_get_config $SETTING "$1")\";
+      if grep_check_config "$SETTING" "$1"; then
+        _sv="$(grep_get_config "$SETTING" "$1")";
+        case "$_sv" in
+          ''|*[!0-9]*) ;;
+          *) set_field "$SETTING" "$_sv" ;;
+        esac;
+      fi;
     done;
-    if grep -qE '//"*.security_patch"|#*.security_patch' "$1"; then
+    if grep -qE '(//|#).*security_patch' "$1"; then
       case $FORMAT in
         json) SECURITY_COMMENT='//';;
         prop) SECURITY_COMMENT='#';;
@@ -184,27 +307,43 @@ fi;
 [ "$ADVANCED" ] && item "Adding Advanced Settings entries ...";
 
 case $FORMAT in
-  json) CMNT='  //'; EVALPRE='\ \ \ \ \"'; SECPRE1='    '; SECPRE2='"'; PRE='    "'; MID='": "'; POST='",';;
+  json) CMNT='  //'; SECPRE1='    '; SECPRE2='"'; PRE='    "'; MID='": "'; POST='",';;
   prop) CMNT='#'; MID='=';;
 esac;
+_emit_kv() {
+  _ek="$1"; _ev="$2";
+  if [ "$FORMAT" = "json" ]; then
+    printf '    "%s": "%s",\n' "$_ek" "$(_json_val "$_ev")";
+  else
+    printf '%s=%s\n' "$_ek" "$_ev";
+  fi;
+}
 ([ "$FORMAT" = "json" ] && echo '{';
 echo "$CMNT Build Fields";
 for FIELD in $ALLFIELDS; do
-  eval echo "$EVALPRE$FIELD\$MID\$$FIELD\$POST";
+  _emit_kv "$FIELD" "$(get_field "$FIELD")";
 done;
 echo "$N$CMNT System Properties";
-echo "$PRE"'ro.build.fingerprint'"$MID$FINGERPRINT$POST";
-echo "$PRE"'ro.build.id'"$MID$ID$POST";
-echo "$PRE"'ro.product.device'"$MID$DEVICE$POST";
-echo "$PRE"'ro.product.name'"$MID$PRODUCT$POST";
-echo "$SECPRE1$SECURITY_COMMENT$SECPRE2"'ro.build.version.security_patch'"$MID$SECURITY_PATCH$POST";
-echo "$PRE"'ro.board.first_api_level'"$MID"'32'"$POST";
-echo "$PRE"'ro.product.first_api_level'"$MID$DEVICE_INITIAL_SDK_INT$POST";
+_emit_kv 'ro.build.fingerprint' "$FINGERPRINT";
+_emit_kv 'ro.build.id' "$ID";
+_emit_kv 'ro.product.device' "$DEVICE";
+_emit_kv 'ro.product.name' "$PRODUCT";
+if [ "$FORMAT" = "json" ]; then
+  printf '%s%s%sro.build.version.security_patch%s%s%s\n' "$SECPRE1" "$SECURITY_COMMENT" "$SECPRE2" "$MID" "$(_json_val "$SECURITY_PATCH")" "$POST";
+else
+  printf '%sro.build.version.security_patch=%s\n' "$SECURITY_COMMENT" "$SECURITY_PATCH";
+fi;
+_emit_kv 'ro.board.first_api_level' '32';
+_emit_kv 'ro.product.first_api_level' "$DEVICE_INITIAL_SDK_INT";
 if [ "$ADVANCED" ]; then
   echo "$N$CMNT Advanced Settings";
   for SETTING in $ADVSETTINGS; do
-    eval echo "$EVALPRE$SETTING\$MID\$$SETTING\$POST";
+    _emit_kv "$SETTING" "$(get_field "$SETTING")";
   done;
-fi) | sed '$s/,/\n}/' > "$OUT";
+fi) | if [ "$FORMAT" = "json" ]; then
+  awk '{ lines[NR] = $0 } END { if (NR > 0) sub(/,$/, "", lines[NR]); for (i = 1; i <= NR; i++) print lines[i]; print "}" }';
+else
+  cat;
+fi > "$OUT";
 
 [ "$INSTALL" ] || cat "$OUT";

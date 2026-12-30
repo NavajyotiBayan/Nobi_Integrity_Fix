@@ -65,7 +65,7 @@ engine_spoof_kv() {
                 eq = index($0, "=")
                 k = substr($0, 1, eq - 1)
                 v = substr($0, eq + 1)
-                if (v != "") V[k] = v
+                if ((k in V) && v ~ /^[0-9]+$/) V[k] = v
             }
             END {
                 for (i = 1; i <= n; i++) {
@@ -95,8 +95,15 @@ engine_install_pif() {
     _src="$1"
     [ -s "$_src" ] || return 1
     [ -f "$MODPATH/migrate.sh" ] || return 1
-    cp -f "$_src" "$MODPATH/pif.prop" 2>/dev/null
-    rm -f "$MODPATH/custom.pif.prop" "$MODPATH/custom.pif.json" 2>/dev/null
+    cp -f "$_src" "$MODPATH/pif.prop" 2>/dev/null || return 1
+    _bak_pif=""
+    if [ -s "$MODPATH/custom.pif.prop" ]; then
+        _bak_pif="$MODPATH/custom.pif.prop.bak.$$"
+        cp -f "$MODPATH/custom.pif.prop" "$_bak_pif" 2>/dev/null || _bak_pif=""
+    fi
+    rm -f "$MODPATH/custom.pif.json" 2>/dev/null
+    _tmp_pif="$MODPATH/custom.pif.prop.tmp.$$"
+    rm -f "$_tmp_pif" 2>/dev/null
     # A file that is already a finished custom.pif.prop comes in two shapes,
     # and upstream migrate.sh refuses BOTH with "No migration required" (exit 1,
     # writes nothing) — which surfaced as "engine rejected the fingerprint":
@@ -110,7 +117,7 @@ engine_install_pif() {
     # (the blank template) does not count as finished, hence the [^[:space:]] guard.
     if grep -qE '^[[:space:]]*#?[[:space:]]*\*(api_level|\.build\.id)=' "$MODPATH/pif.prop" 2>/dev/null \
        || grep -qE '^[[:space:]]*ro\.build\.fingerprint=[^[:space:]]' "$MODPATH/pif.prop" 2>/dev/null; then
-        cp -f "$MODPATH/pif.prop" "$MODPATH/custom.pif.prop" 2>/dev/null
+        cp -f "$MODPATH/pif.prop" "$_tmp_pif" 2>/dev/null && mv -f "$_tmp_pif" "$MODPATH/custom.pif.prop" 2>/dev/null
     elif grep -q '^FINGERPRINT=[^/[:space:]]*/[^/[:space:]]*/[^:[:space:]]*:[^/[:space:]]*/[^/[:space:]]*/[^:[:space:]]*:[^/[:space:]]*/' "$MODPATH/pif.prop" 2>/dev/null; then
         # Expand minimal 7-key .pif.prop (e.g. Form Mode or bundled profiles) into the
         # clean wildcard custom.pif.prop layout directly without migrate.sh's legacy
@@ -149,11 +156,20 @@ engine_install_pif() {
             echo "# Advanced Settings"
             engine_spoof_block
             echo "verboseLogs=0"
-        } > "$MODPATH/custom.pif.prop" 2>/dev/null
+        } > "$_tmp_pif" 2>/dev/null && [ -s "$_tmp_pif" ] && mv -f "$_tmp_pif" "$MODPATH/custom.pif.prop" 2>/dev/null
     else
-        sh "$MODPATH/migrate.sh" -i -a "$MODPATH/pif.prop" >/dev/null 2>&1
+        sh "$MODPATH/migrate.sh" -i -a "$MODPATH/pif.prop" >/dev/null 2>&1 || {
+            [ -n "$_bak_pif" ] && mv -f "$_bak_pif" "$MODPATH/custom.pif.prop" 2>/dev/null
+            rm -f "$_tmp_pif" 2>/dev/null
+            return 1
+        }
     fi
-    [ -s "$MODPATH/custom.pif.prop" ] || return 1
+    rm -f "$_tmp_pif" 2>/dev/null
+    if [ ! -s "$MODPATH/custom.pif.prop" ]; then
+        [ -n "$_bak_pif" ] && mv -f "$_bak_pif" "$MODPATH/custom.pif.prop" 2>/dev/null
+        return 1
+    fi
+    [ -n "$_bak_pif" ] && rm -f "$_bak_pif" 2>/dev/null
     # Enforce v1.0.2 spoof flags + any user overrides from spoof.conf cleanly.
     engine_enforce_spoof
     return 0
@@ -207,18 +223,47 @@ engine_enforce_spoof() {
     # the target file), so compute it ONCE, not once per target file.
     _kvs=$(engine_spoof_kv)
     [ -n "$_kvs" ] || return 0
-    _sed=${SED_I:-sed -i}
-    _script=""
+    _safe_kvs=""
     for _kv in $_kvs; do
-        _script="$_script -e s|^${_kv%=*}=.*|${_kv%=*}=${_kv#*=}|"
+        _ek=${_kv%%=*}; _ev=${_kv#*=}
+        case "$_ek" in ''|*[!A-Za-z0-9_]*) continue ;; esac
+        case "$_ev" in ''|*[!0-9]*) continue ;; esac
+        _safe_kvs="${_safe_kvs:+$_safe_kvs }${_ek}=${_ev}"
     done
+    [ -n "$_safe_kvs" ] || return 0
     for _f in $(engine_pif_targets); do
         [ -f "$_f" ] || continue
-        $_sed $_script "$_f"
-        _have=$(grep -oE '^[A-Za-z][A-Za-z0-9_]*=' "$_f" 2>/dev/null | tr -d '\n')
-        for _kv in $_kvs; do
-            case "$_have" in *"${_kv%=*}="*) ;; *) echo "$_kv" >> "$_f" ;; esac
-        done
+        _tf="${_f}.tmp.$$"
+        ENG_KVS="$_safe_kvs" awk '
+            BEGIN {
+                n = split(ENVIRON["ENG_KVS"], a, " ")
+                for (i = 1; i <= n; i++) {
+                    eq = index(a[i], "=")
+                    if (eq > 0) {
+                        k = substr(a[i], 1, eq - 1)
+                        K[i] = k; V[k] = substr(a[i], eq + 1); SEEN[k] = 0
+                    }
+                }
+            }
+            {
+                eq = index($0, "=")
+                if (eq > 0) {
+                    k = substr($0, 1, eq - 1)
+                    if (k in V) {
+                        print k "=" V[k]
+                        SEEN[k] = 1
+                        next
+                    }
+                }
+                print
+            }
+            END {
+                for (i = 1; i <= n; i++) {
+                    k = K[i]
+                    if (k != "" && !SEEN[k]) print k "=" V[k]
+                }
+            }
+        ' "$_f" > "$_tf" 2>/dev/null && mv -f "$_tf" "$_f" 2>/dev/null || rm -f "$_tf" 2>/dev/null
     done
 }
 

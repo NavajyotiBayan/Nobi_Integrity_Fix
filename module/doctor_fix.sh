@@ -17,8 +17,26 @@ _aswatcher_pid() {
     _pf="${AS_TMP:-$CONFIG_DIR/nobi/tmp}/aswatcher.pid"
     [ -s "$_pf" ] || return 1
     _p=$(cat "$_pf" 2>/dev/null | tr -cd '0-9')
-    [ -n "$_p" ] && [ -d "/proc/$_p" ] && grep -qa 'aswatcher\.sh' "/proc/$_p/cmdline" 2>/dev/null || return 1
+    [ -n "$_p" ] && [ -d "/proc/$_p" ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -q 'aswatcher\.sh' || return 1
     echo "$_p"
+}
+
+_kill_mod_proc() {
+    _name="$1"
+    for _pid in $(pidof "$_name" 2>/dev/null); do
+        if [ -r "/proc/$_pid/cmdline" ]; then
+            _cmd=$(tr '\0' ' ' < "/proc/$_pid/cmdline" 2>/dev/null)
+            case "$_name" in
+                TEESimulator|TrickyStoreOSS)
+                    kill -9 "$_pid" 2>/dev/null || : ;;
+                *)
+                    case "$_cmd" in
+                        *"$MODPATH"*|*/tricky_store/*|*TEESimulator*|*TrickyStoreOSS*)
+                            kill -9 "$_pid" 2>/dev/null || : ;;
+                    esac ;;
+            esac
+        fi
+    done
 }
 
 fix_patch() {
@@ -50,7 +68,7 @@ fix_aswatcher() {
 fix_tee() {
     [ -w /proc/sys/kernel/yama/ptrace_scope ] && echo 0 > /proc/sys/kernel/yama/ptrace_scope 2>/dev/null
     for _p in supervisor daemon TEESimulator; do
-        for _pid in $(pidof "$_p" 2>/dev/null); do kill -9 "$_pid" 2>/dev/null; done
+        _kill_mod_proc "$_p"
     done
     if command -v attest_start >/dev/null 2>&1; then
         MODDIR="$MODPATH" attest_start >/dev/null 2>&1 </dev/null
@@ -112,7 +130,8 @@ fix_keybox() {
     if [ "${1:-}" != "sync_first" ] && command -v as_on >/dev/null 2>&1 && ! as_on custom_keybox && [ -f "$MODPATH/keybox_fetch.sh" ]; then
         sh "$MODPATH/keybox_fetch.sh" --force >/dev/null 2>&1
         _rc=$?
-        [ "$_rc" = "0" ] || [ "$_rc" = "2" ] && { echo "OK: synced fresh remote keybox"; return 0; }
+        [ "$_rc" = "0" ] && { echo "OK: synced fresh remote keybox"; return 0; }
+        [ "$_rc" = "2" ] && { echo "OK: keybox already up to date"; return 0; }
     elif command -v as_on >/dev/null 2>&1 && as_on custom_keybox; then
         echo "ERR: custom_keybox is ON — import keybox.xml or turn off Custom Local Keybox Mode"
         return 1

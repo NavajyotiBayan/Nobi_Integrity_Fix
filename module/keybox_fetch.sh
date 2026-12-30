@@ -84,6 +84,10 @@ SRC_DESC=""
 RAW_FALLBACK_URL=""
 
 if [ -n "$CUSTOM_URL" ]; then
+    case "$CUSTOM_URL" in
+        https://*) ;;
+        *) log "refusing non-HTTPS custom keybox URL."; exit 1 ;;
+    esac
     FETCH_URL="$CUSTOM_URL"
     [ -n "$KEYBOX_API_KEY" ] && API_KEY_HDR="X-API-Key: ${KEYBOX_API_KEY}"
     SRC_DESC="Custom Remote URL"
@@ -124,7 +128,9 @@ bounded() { _bs="$1"; shift; if [ -n "$TO" ]; then $TO "$_bs" "$@"; else "$@"; f
 mkdir -p "$CONFIG_DIR"
 TMP=$(as_tmp "keybox.$$")
 mkdir -p "$TMP"
-trap 'rm -rf "$TMP"' EXIT INT TERM
+trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "$TMP"; exit 130' INT
+trap 'rm -rf "$TMP"; exit 143' TERM
 
 DISK_HASH=""
 [ -s "$TARGET" ] && DISK_HASH=$($SHA256 < "$TARGET" | awk '{print tolower($1)}')
@@ -155,15 +161,22 @@ run_engine() {
     case "$_eng" in
         curl)
             if command -v curl >/dev/null 2>&1; then
-                set -- curl -sSL -D "$_hdr" -w '%{http_code}' -H "User-Agent: NobiIntegrity" --connect-timeout 15 --max-time 45 -o "$_out"
-                [ -n "$AUTH_HDR" ] && set -- "$@" -H "$AUTH_HDR"
-                [ -n "$ACCEPT_HDR" ] && set -- "$@" -H "$ACCEPT_HDR"
-                [ -n "$API_KEY_HDR" ] && set -- "$@" -H "$API_KEY_HDR"
+                # Pass sensitive headers via -K - stdin so tokens stay out of /proc/pid/cmdline,
+                # enforce HTTPS, and disable -L redirects when sending X-API-Key to avoid
+                # cross-origin header leakage.
+                _nl='
+'
+                _cfg_k=""
+                [ -n "$AUTH_HDR" ] && _cfg_k="${_cfg_k}header = \"$(printf '%s' "$AUTH_HDR" | sed 's/\\/\\\\/g; s/"/\\"/g')\"${_nl}"
+                [ -n "$ACCEPT_HDR" ] && _cfg_k="${_cfg_k}header = \"$(printf '%s' "$ACCEPT_HDR" | sed 's/\\/\\\\/g; s/"/\\"/g')\"${_nl}"
+                [ -n "$API_KEY_HDR" ] && _cfg_k="${_cfg_k}header = \"$(printf '%s' "$API_KEY_HDR" | sed 's/\\/\\\\/g; s/"/\\"/g')\"${_nl}"
                 if [ "$USE_COND" = "1" ]; then
-                    [ -n "$STORED_ETAG" ] && set -- "$@" -H "If-None-Match: ${STORED_ETAG}"
-                    [ -n "$STORED_LMOD" ] && set -- "$@" -H "If-Modified-Since: ${STORED_LMOD}"
+                    [ -n "$STORED_ETAG" ] && _cfg_k="${_cfg_k}header = \"If-None-Match: $(printf '%s' "$STORED_ETAG" | sed 's/\\/\\\\/g; s/"/\\"/g')\"${_nl}"
+                    [ -n "$STORED_LMOD" ] && _cfg_k="${_cfg_k}header = \"If-Modified-Since: $(printf '%s' "$STORED_LMOD" | sed 's/\\/\\\\/g; s/"/\\"/g')\"${_nl}"
                 fi
-                _code=$(bounded 55 "$@" "$_u" 2>/dev/null | tr -d ' \r\n')
+                set -- curl -sS --proto '=https' --proto-redir '=https' -D "$_hdr" -w '%{http_code}' -H "User-Agent: NobiIntegrity" --connect-timeout 15 --max-time 45 -o "$_out" -K -
+                [ -z "$API_KEY_HDR" ] && set -- "$@" -L
+                _code=$(printf '%s' "$_cfg_k" | bounded 55 "$@" "$_u" 2>/dev/null | tr -d ' \r\n')
                 if [ "$_code" = "304" ]; then
                     FETCH_NOT_MODIFIED=1
                     return 0
@@ -339,7 +352,8 @@ if [ -s "$MODPATH/keybox_crl.sh" ]; then
     fi
     if [ -s "$TARGET" ] && [ "${_cand_crl:-0}" != "10" ]; then
         sh "$MODPATH/keybox_crl.sh" check "$TARGET" >/dev/null 2>&1
-        if [ "$?" != "10" ] && [ -n "${AS_DIR:-}" ]; then
+        _tgt_crl=$?
+        if [ "$_tgt_crl" = "0" ] && [ -n "${AS_DIR:-}" ]; then
             cp -f "$TARGET" "$AS_DIR/keybox_backup.xml" 2>/dev/null
             chmod 600 "$AS_DIR/keybox_backup.xml" 2>/dev/null
         fi

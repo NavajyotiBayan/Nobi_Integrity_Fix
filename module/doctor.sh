@@ -56,7 +56,7 @@ fi
 
 ASW_ALIVE=false
 _asw_pid=$(cat "${AS_TMP:-$CONFIG_DIR/nobi/tmp}/aswatcher.pid" 2>/dev/null | tr -cd '0-9')
-if [ -n "$_asw_pid" ] && [ -d "/proc/$_asw_pid" ] && grep -qa 'aswatcher\.sh' "/proc/$_asw_pid/cmdline" 2>/dev/null; then
+if [ -n "$_asw_pid" ] && [ -d "/proc/$_asw_pid" ] && tr '\0' ' ' < "/proc/$_asw_pid/cmdline" 2>/dev/null | grep -q 'aswatcher\.sh'; then
     ASW_ALIVE=true
 elif pidof aswatcher >/dev/null 2>&1; then
     ASW_ALIVE=true
@@ -81,8 +81,13 @@ for pf in "$MODPATH/custom.pif.prop" "$MODPATH/pif.prop" "$CONFIG_DIR/custom.pif
     SP_PIF=$(grep -m1 '^SECURITY_PATCH=' "$pf" 2>/dev/null | cut -d= -f2- | tr -d ' "\r')
     [ -n "$SP_PIF" ] && break
 done
+_norm_patch() {
+    printf '%s' "$1" | sed -E 's/^([0-9]{4})([0-9]{2})([0-9]{2})$/\1-\2-\3/'
+}
+SP_TXT_N=$(_norm_patch "$SP_TXT")
+SP_PIF_N=$(_norm_patch "$SP_PIF")
 PATCH_SYNC=false
-[ -n "$SP_TXT" ] && [ "$SP_TXT" = "$SP_PIF" ] && PATCH_SYNC=true
+[ -n "$SP_TXT_N" ] && [ "$SP_TXT_N" = "$SP_PIF_N" ] && PATCH_SYNC=true
 
 # 5. Keybox validity, expiry & CRL status
 KB_FILE="$CONFIG_DIR/keybox.xml"
@@ -141,7 +146,23 @@ if [ -d "$_bg_dir/crash_reports" ]; then
     case "$CRASH_COUNT" in ''|*[!0-9]*) CRASH_COUNT=0 ;; esac
 fi
 
-_esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+_esc() {
+    printf '%s' "$1" | awk '
+        BEGIN { ORS="" }
+        {
+            if (NR > 1) printf "\\n"
+            for (i = 1; i <= length($0); i++) {
+                c = substr($0, i, 1)
+                if (c == "\\") printf "\\\\"
+                else if (c == "\"") printf "\\\""
+                else if (c == "\t") printf "\\t"
+                else if (c == "\r") printf "\\r"
+                else if (c ~ /[[:cntrl:]]/) printf " "
+                else printf "%s", c
+            }
+        }
+    '
+}
 
 printf '{"selinux":"%s","boot_verified":"%s","boot_locked":"%s","vbmeta_digest_ok":%s,"keystore_proc":"%s","keystore2_pid":"%s","keystore2_injected":%s,"tee_alive":%s,"aswatcher_alive":%s,"ptrace_scope":"%s","pif_patched":%s,"patch_sync":%s,"patch_txt":"%s","patch_pif":"%s","keybox_valid":%s,"keybox_revoked":%s,"keybox_revoked_reason":"%s","keybox_expired":%s,"keybox_crl_checked":%s,"has_backup_keybox":%s,"conflicts":%d,"guard_streak":%d,"auto_disabled":%s,"last_crash_stage":"%s","last_crash_cause":"%s","crash_count":%d}\n' \
     "$(_esc "$SE")" "$(_esc "$BOOT_VERIFIED")" "$(_esc "$BOOT_LOCKED")" "$DIGEST_OK" \

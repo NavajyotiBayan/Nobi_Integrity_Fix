@@ -7,5 +7,3 @@
 *.so binary
 *.png binary
 *.tar.gz binary
-daemon binary
-update-binary binary

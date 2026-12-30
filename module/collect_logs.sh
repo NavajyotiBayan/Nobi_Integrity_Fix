@@ -206,7 +206,7 @@ for proc in "$ENGINE_PROC" supervisor; do
     echo "$proc: $(pidof "$proc" 2>/dev/null || echo 'not running')"
 done
 _asw_pid=$(cat "${AS_TMP:-$CFG/nobi/tmp}/aswatcher.pid" 2>/dev/null | tr -cd '0-9')
-if [ -n "$_asw_pid" ] && [ -d "/proc/$_asw_pid" ] && grep -qa 'aswatcher\.sh' "/proc/$_asw_pid/cmdline" 2>/dev/null; then
+if [ -n "$_asw_pid" ] && [ -d "/proc/$_asw_pid" ] && tr '\0' ' ' < "/proc/$_asw_pid/cmdline" 2>/dev/null | grep -q 'aswatcher\.sh'; then
     echo "aswatcher.sh: $_asw_pid"
 else
     echo "aswatcher.sh: not running"
@@ -287,7 +287,7 @@ echo "--- settings (effective value: stored, else default)"
 sh "$MODDIR/as_store.sh" dump 2>/dev/null | sed -E \
     -e 's/github_token=.*/github_token=[PROTECTED]/' \
     -e 's/keybox_api_key=.*/keybox_api_key=[PROTECTED]/' \
-    -e 's/keybox_url=.*secret=.*/keybox_url=[PROTECTED_CLOUD_SHIELD]/' \
+    -e 's/keybox_url=.*/keybox_url=[PROTECTED]/' \
     -e 's/([?&]secret=)[^&[:space:]]+/\1[REDACTED]/g'
 echo "--- state"
 cat "$AS_STATE" 2>/dev/null || echo "none"
@@ -385,26 +385,52 @@ echo ""
 echo "===== end ====="
 } | {
     _tok=$(command -v as_get >/dev/null 2>&1 && as_get github_token 2>/dev/null)
-    if [ "${#_cfg_apikey}" -ge 6 ] || [ "${#_tok}" -ge 6 ]; then
-        awk -v ak="$_cfg_apikey" -v tk="$_tok" '
-            {
-                if (length(ak) >= 6) {
-                    while ((idx = index($0, ak)) > 0)
-                        $0 = substr($0, 1, idx - 1) "[REDACTED_API_KEY]" substr($0, idx + length(ak))
-                }
-                if (length(tk) >= 6) {
-                    while ((idx = index($0, tk)) > 0)
-                        $0 = substr($0, 1, idx - 1) "[REDACTED_TOKEN]" substr($0, idx + length(tk))
-                }
-                print
+    CL_AK="$_cfg_apikey" CL_TK="$_tok" awk '
+        function redact_all(line, sec, rep,   out, slen, idx) {
+            slen = length(sec)
+            if (slen < 6) return line
+            out = ""
+            while ((idx = index(line, sec)) > 0) {
+                out = out substr(line, 1, idx - 1) rep
+                line = substr(line, idx + slen)
             }
-        '
-    else
-        cat
-    fi
+            return out line
+        }
+        BEGIN {
+            ak = ENVIRON["CL_AK"]
+            tk = ENVIRON["CL_TK"]
+            in_pk = 0
+            in_pem = 0
+        }
+        {
+            if (in_pk) {
+                if (tolower($0) ~ /<\/privatekey>/) in_pk = 0
+                next
+            }
+            if (tolower($0) ~ /<privatekey[^>]*>/) {
+                if (tolower($0) !~ /<\/privatekey>/) in_pk = 1
+                print "<PrivateKey>[REDACTED_PRIVATE_KEY]</PrivateKey>"
+                next
+            }
+            if (in_pem) {
+                if ($0 ~ /-----END [A-Z0-9 ]*PRIVATE KEY-----/) in_pem = 0
+                next
+            }
+            if ($0 ~ /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/) {
+                if ($0 !~ /-----END [A-Z0-9 ]*PRIVATE KEY-----/) in_pem = 1
+                print "[REDACTED_PRIVATE_KEY]"
+                next
+            }
+            $0 = redact_all($0, ak, "[REDACTED_API_KEY]")
+            $0 = redact_all($0, tk, "[REDACTED_TOKEN]")
+            print
+        }
+    '
 } | sed -E \
-    -e 's/([?&]([Ss][Ee][Cc][Rr][Ee][Tt]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn]|[Kk][Ee][Yy])=)[^&[:space:]'\''"]+/\1[REDACTED]/g' \
-    -e 's/(([Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]):[[:space:]]*)[^[:space:]]+/\1[REDACTED]/g' \
+    -e 's/([?&]([Ss][Ee][Cc][Rr][Ee][Tt]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Aa][Cc][Cc][Ee][Ss][Ss]_?[Tt][Oo][Kk][Ee][Nn]|[Aa][Uu][Tt][Hh]_?[Tt][Oo][Kk][Ee][Nn]|[Tt][Oo][Kk][Ee][Nn]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Ss][Ii][Gg])=)[^&[:space:]'\''"]+/\1[REDACTED]/g' \
+    -e 's#(https?://)[^/@[:space:]'\''"]+:[^/@[:space:]'\''"]+@#\1[REDACTED]@#g' \
+    -e 's/(([Pp][Rr][Oo][Xx][Yy]-)?[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]|[Xx]-[Aa][Uu][Tt][Hh]-[Tt][Oo][Kk][Ee][Nn]|([Ss][Ee][Tt]-)?[Cc][Oo][Oo][Kk][Ii][Ee]):[[:space:]]*[^"'\''}]+/\1: [REDACTED]/g' \
+    -e 's/(^|[^A-Za-z0-9_])(["'\'']?([Aa][Cc][Cc][Ee][Ss][Ss]_?[Tt][Oo][Kk][Ee][Nn]|[Aa][Uu][Tt][Hh]_?[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Cc][Ll][Ii][Ee][Nn][Tt]_?[Ss][Ee][Cc][Rr][Ee][Tt]|[Gg][Ii][Tt][Hh][Uu][Bb]_?[Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Ss][Ii][Gg])["'\'']?[[:space:]]*[:=][[:space:]]*["'\'']?)[^[:space:]&"'\'',;}]+/\1\2[REDACTED]/g' \
     -e 's/ghp_[A-Za-z0-9_]+/ghp_[REDACTED]/g' \
     -e 's/github_pat_[A-Za-z0-9_]+/github_pat_[REDACTED]/g' \
     -e 's/kbh_[A-Za-z0-9_-]+/kbh_[REDACTED]/g' > "$OUT" 2>&1

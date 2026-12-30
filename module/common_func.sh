@@ -52,6 +52,7 @@ resetprop_hexpatch() {
     [ "$NEWVALUE" = "$CURVALUE" -a ! "$FORCE" ] && return 2
 
     local NEWLEN=${#NEWVALUE}
+    [ "$NEWLEN" -gt 92 ] && return 4
     if [ -f /dev/__properties__ ]; then
         local PROPFILE=/dev/__properties__
     else
@@ -61,14 +62,16 @@ resetprop_hexpatch() {
     local NAMEOFFSET
     NAMEOFFSET=$(echo $(strings -t d "$PROPFILE" | grep "$NAME") | cut -d\  -f1)
 
-    local NEWHEX="$(printf '%02x' "$NEWLEN")$(printf "$NEWVALUE" | od -A n -t x1 -v | tr -d ' \n')$(printf "%$((92-NEWLEN))s" | sed 's/ /00/g')"
+    local NEWHEX="$(printf '%02x' "$NEWLEN")$(printf '%s' "$NEWVALUE" | od -A n -t x1 -v | tr -d ' \n')$(printf "%$((92-NEWLEN))s" | sed 's/ /00/g')"
 
-    printf "Patch '$NAME' to '$NEWVALUE' in '$PROPFILE' @ 0x%08x -> \n[0000??$NEWHEX]\n" $((NAMEOFFSET-96))
+    printf "Patch '%s' to '%s' in '%s' @ 0x%08x -> \n[0000??%s]\n" "$NAME" "$NEWVALUE" "$PROPFILE" $((NAMEOFFSET-96)) "$NEWHEX"
 
-    echo -ne "\x00\x00" \
+    printf '\000\000' \
         | dd obs=1 count=2 seek=$((NAMEOFFSET-96)) conv=notrunc of="$PROPFILE"
-    echo -ne "$(printf "$NEWHEX" | sed -e 's/.\{2\}/&\\x/g' -e 's/^/\\x/' -e 's/\\x$//')" \
-        | dd obs=1 count=93 seek=$((NAMEOFFSET-93)) conv=notrunc of="$PROPFILE"
+    printf '%s' "$NEWHEX" | awk '
+        function h2d(s, i, c, v) { v=0; s=tolower(s); for(i=1;i<=length(s);i++){ c=index("0123456789abcdef",substr(s,i,1))-1; if(c>=0) v=v*16+c }; return v }
+        { for (i=1; i<=length($0); i+=2) printf "%c", h2d(substr($0, i, 2)) }
+    ' | dd obs=1 count=93 seek=$((NAMEOFFSET-93)) conv=notrunc of="$PROPFILE"
 }
 
 # resetprop_if_diff <prop name> <expected value>
@@ -123,7 +126,7 @@ download_fail() {
     exit 1
 }
 
-download() { busybox wget -T 10 --no-check-certificate -qO - "$1" > "$2" || download_fail "$1"; }
+download() { busybox wget -T 10 -qO - "$1" > "$2" || download_fail "$1"; }
 if command -v curl > /dev/null 2>&1; then
-    download() { curl --connect-timeout 10 -s "$1" > "$2" || download_fail "$1"; }
+    download() { curl --proto '=https' --proto-redir '=https' --connect-timeout 10 -fsSL "$1" > "$2" || download_fail "$1"; }
 fi

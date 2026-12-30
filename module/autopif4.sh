@@ -26,10 +26,10 @@ case "$0" in
 esac;
 DIR=$(dirname "$(readlink -f "$DIR")");
 
-item() { echo "\n- $@"; }
-die() { echo "\nError: $@!"; exit 1; }
-die_bb() { die "$@, install busybox"; }
-warn() { echo "\nWarning: $@!"; }
+item() { printf '\n- %s\n' "$*"; }
+die() { printf '\nError: %s!\n' "$*"; exit 1; }
+die_bb() { die "$*, install busybox"; }
+warn() { printf '\nWarning: %s!\n' "$*"; }
 
 find_busybox() {
   [ -n "$BUSYBOX" ] && return 0;
@@ -43,7 +43,7 @@ find_busybox() {
   return 1;
 }
 
-if ! which wget >/dev/null || grep -q "wget-curl" $(which wget); then
+if ! command -v wget >/dev/null 2>&1 || grep -q "wget-curl" "$(command -v wget)" 2>/dev/null; then
   if ! find_busybox; then
     die_bb "wget not found";
   elif $BUSYBOX ping -c1 -s2 android.com 2>&1 | grep -q "bad address"; then
@@ -73,15 +73,15 @@ if [ "$DIR" = /data/adb/modules/tricky_store ]; then
   DIR=$DIR/autopif4;
   mkdir -p $DIR;
 fi;
-cd "$DIR";
+cd "$DIR" || die "Cannot enter $DIR";
 
 item "Crawling Android Developers for latest Pixel Beta device list ...";
-wget -q -T 10 -T 10 -O PIXEL_VERSIONS_HTML --no-check-certificate "https://developer.android.com/about/versions" 2>&1 || exit 1;
+wget -q -T 10 -O PIXEL_VERSIONS_HTML "https://developer.android.com/about/versions" 2>&1 || exit 1;
 LATEST_BETA=$(grep -B4 -A2 'data-icon="preview' PIXEL_VERSIONS_HTML | grep -o 'href="/about/versions/.*[0-9]"' | cut -d\" -f2);
 [ "$LATEST_BETA" ] || LATEST_BETA=$(grep -oE 'href="/about/versions/[0-9]{2}"' PIXEL_VERSIONS_HTML | cut -d\" -f2 | sort -ru | head -n1);
-wget -q -T 10 -T 10 -O PIXEL_LATEST_HTML --no-check-certificate "https://developer.android.com$LATEST_BETA" 2>&1 || exit 1;
-wget -q -T 10 -T 10 -O PIXEL_FI_HTML --no-check-certificate "https://developer.android.com$(grep -o 'href=".*download.*"' PIXEL_LATEST_HTML | grep -v 'ota' | cut -d\" -f2 | sort -ru | head -n1)" 2>&1 || exit 1;
-wget -q -T 10 -T 10 -O PIXEL_OTA_HTML --no-check-certificate "https://developer.android.com$(grep -o 'href=".*download-ota.*"' PIXEL_LATEST_HTML | cut -d\" -f2 | sort -ru | head -n1)" 2>&1 || exit 1;
+wget -q -T 10 -O PIXEL_LATEST_HTML "https://developer.android.com$LATEST_BETA" 2>&1 || exit 1;
+wget -q -T 10 -O PIXEL_FI_HTML "https://developer.android.com$(grep -o 'href=".*download.*"' PIXEL_LATEST_HTML | grep -v 'ota' | cut -d\" -f2 | sort -ru | head -n1)" 2>&1 || exit 1;
+wget -q -T 10 -O PIXEL_OTA_HTML "https://developer.android.com$(grep -o 'href=".*download-ota.*"' PIXEL_LATEST_HTML | cut -d\" -f2 | sort -ru | head -n1)" 2>&1 || exit 1;
 SRC=FI; [ "$(grep 'tr id=' PIXEL_FI_HTML | sed 's;.*<tr id="\(.*\)">.*;\1;' | wc -w)" -lt "$(grep 'tr id=' PIXEL_OTA_HTML | sed 's;.*<tr id="\(.*\)">.*;\1;' | wc -w)" ] && SRC=OTA;
 MODEL_LIST="$(grep -A1 'tr id=' PIXEL_${SRC}_HTML | grep 'td' | sed 's;.*<td>\(.*\)</td>.*;\1;')";
 PRODUCT_LIST="$(grep 'tr id=' PIXEL_${SRC}_HTML | sed 's;.*<tr id="\(.*\)">.*;\1_beta;')";
@@ -97,17 +97,18 @@ if [ "$FORCE_MATCH" ]; then
     ;;
   esac;
 fi;
+_pick_line() {
+  printf '%s\n' "$1" | sed -n "${2}p";
+}
 set_random_beta() {
-  list_count="$(echo "$MODEL_LIST" | wc -l)";
-  list_rand="$((RANDOM % $list_count + 1))";
-  _oifs="$IFS"; IFS='
-';
-  set -- $MODEL_LIST;
-  MODEL="$(eval echo \${$list_rand})";
-  set -- $PRODUCT_LIST;
-  PRODUCT="$(eval echo \${$list_rand})";
-  IFS="$_oifs";
-  DEVICE="$(echo "$PRODUCT" | sed 's/_beta//')";
+  list_count="$(printf '%s\n' "$MODEL_LIST" | awk 'END{print NR}')";
+  [ "${list_count:-0}" -gt 0 ] || die "No Pixel Beta devices found";
+  _seed="$(date +%s 2>/dev/null || echo 1)$$";
+  case "$_seed" in ''|*[!0-9]*) _seed=1 ;; esac;
+  list_rand="$(( (_seed % list_count) + 1 ))";
+  MODEL="$(_pick_line "$MODEL_LIST" "$list_rand")";
+  PRODUCT="$(_pick_line "$PRODUCT_LIST" "$list_rand")";
+  DEVICE="$(printf '%s' "$PRODUCT" | sed 's/_beta//')";
 }
 if [ -z "$PRODUCT" ]; then
   set_random_beta;
@@ -116,9 +117,13 @@ echo "$MODEL ($PRODUCT)";
 
 get_canary_info() {
   item "Crawling Android Flash Tool for latest Pixel Canary build info ...";
-  wget -q -T 10 -T 10 -O PIXEL_FLASH_HTML --no-check-certificate "https://flash.android.com/" 2>&1 || exit 1;
-  wget -q -T 10 -T 10 -O PIXEL_STATION_JSON --header "Referer: https://flash.android.com" --no-check-certificate "https://content-flashstation-pa.googleapis.com/v1/builds?product=$PRODUCT&key=$(grep -o '<body data-client-config=.*' PIXEL_FLASH_HTML | cut -d\; -f2 | cut -d\& -f1)" 2>&1 || exit 1;
-  tac PIXEL_STATION_JSON | grep -m1 -A13 '"canary": true' > PIXEL_CANARY_JSON;
+  wget -q -T 10 -O PIXEL_FLASH_HTML "https://flash.android.com/" 2>&1 || exit 1;
+  wget -q -T 10 -O PIXEL_STATION_JSON --header "Referer: https://flash.android.com" "https://content-flashstation-pa.googleapis.com/v1/builds?product=$PRODUCT&key=$(grep -o '<body data-client-config=.*' PIXEL_FLASH_HTML | cut -d\; -f2 | cut -d\& -f1)" 2>&1 || exit 1;
+  if command -v tac >/dev/null 2>&1; then
+    tac PIXEL_STATION_JSON | grep -m1 -A13 '"canary": true' > PIXEL_CANARY_JSON;
+  else
+    awk '{a[NR]=$0} END{for(i=NR;i>=1;i--) print a[i]}' PIXEL_STATION_JSON | grep -m1 -A13 '"canary": true' > PIXEL_CANARY_JSON;
+  fi;
   ID="$(grep 'releaseCandidateName' PIXEL_CANARY_JSON | cut -d\" -f4)";
   INCREMENTAL="$(grep 'buildId' PIXEL_CANARY_JSON | cut -d\" -f4)";
 }
@@ -134,26 +139,18 @@ fi;
 echo "Android $(grep 'releaseTrackVersionName' PIXEL_CANARY_JSON | cut -d\" -f4)";
 
 FI="$(grep 'factoryImageDownloadUrl' PIXEL_CANARY_JSON | cut -d\" -f4)";
-FI_HOST="$(echo "$FI" | sed 's;^.*://\(.*\)$;\1;' | cut -d/ -f1)";
-FI_PATH="/$(echo "$FI" | sed 's;^.*://\(.*\)$;\1;' | cut -d/ -f2-)";
-if [ "$FI" -a "$FI_HOST" -a "$FI_PATH" ]; then
-  nc $FI_HOST 80 <<EOF | tr -d '\r' > PIXEL_ZIP_HEADERS;
-HEAD $FI_PATH HTTP/1.1
-Host: $FI_HOST
-Connection: close
-
-EOF
-else
-  warn "Failed to extract Factory Image URL from JSON";
-fi;
-if [ ! -s PIXEL_ZIP_HEADERS ] || ! grep -q 'Last-Modified' PIXEL_ZIP_HEADERS; then
-  wget -q -T 10 -T 10 -S --spider -o PIXEL_ZIP_HEADERS --no-check-certificate "$FI" 2>&1;
+case "$FI" in
+  https://*[!A-Za-z0-9_.:/\-?\&=%+]*) warn "Invalid Factory Image URL skipped"; FI="" ;;
+  https://*) ;;
+  *) warn "Non-HTTPS or missing Factory Image URL skipped"; FI="" ;;
+esac;
+if [ -n "$FI" ]; then
+  wget -q -T 10 -S --spider -o PIXEL_ZIP_HEADERS "$FI" 2>&1;
 fi;
 if [ -f PIXEL_ZIP_HEADERS ] && grep -q 'Last-Modified' PIXEL_ZIP_HEADERS; then
   CANARY_REL_DATE="$(date -D '%a, %d %b %Y %H:%M:%S %Z' -d "$(grep -o 'Last-Modified.*' PIXEL_ZIP_HEADERS | cut -d\  -f2-)" '+%Y-%m-%d')";
   CANARY_EXP_DATE="$(date -D '%s' -d "$(($(date -D '%Y-%m-%d' -d "$CANARY_REL_DATE" '+%s') + 60 * 60 * 24 * 7 * 6))" '+%Y-%m-%d')";
-  echo "Canary Released: $CANARY_REL_DATE \
-    \nEstimated Expiry: $CANARY_EXP_DATE";
+  printf 'Canary Released: %s\nEstimated Expiry: %s\n' "$CANARY_REL_DATE" "$CANARY_EXP_DATE";
 else
   warn "Failed to determine Release Date from HTTP headers";
   CANARY_REL_DATE="Unknown";
@@ -163,7 +160,7 @@ fi;
 item "Crawling Pixel Update Bulletins for corresponding security patch level ...";
 CANARY_ID="$(grep '"id"' PIXEL_CANARY_JSON | sed -e 's;.*canary-\(.*\)".*;\1;' -e 's;^\(.\{4\}\);\1-;')";
 [ -z "$CANARY_ID" ] && die "Failed to extract build info from JSON";
-wget -q -T 10 -T 10 -O PIXEL_SECBULL_HTML --no-check-certificate "https://source.android.com/docs/security/bulletin/pixel" 2>&1 || exit 1;
+wget -q -T 10 -O PIXEL_SECBULL_HTML "https://source.android.com/docs/security/bulletin/pixel" 2>&1 || exit 1;
 SECURITY_PATCH="$(grep "<td>$CANARY_ID" PIXEL_SECBULL_HTML | sed 's;.*<td>\(.*\)</td>;\1;')";
 if [ -z "$SECURITY_PATCH" ]; then
   warn "Failed to determine exact security patch level from Pixel Update Bulletins";
@@ -210,8 +207,8 @@ if [ -f "$MIGRATE" ]; then
     [ -f "$OLDPIF" ] && break;
   done;
   if [ -f "$OLDPIF" ]; then
-    grep -qE '//"*.security_patch"|#*.security_patch' $OLDPIF && PATCH_COMMENT=1;
-    grep -qE "verboseLogs|VERBOSE_LOGS" $OLDPIF && ARGS="-a";
+    grep -qE '(//|#).*security_patch' "$OLDPIF" && PATCH_COMMENT=1;
+    grep -qE "verboseLogs|VERBOSE_LOGS" "$OLDPIF" && ARGS="-a";
   else
     FORCE_STRONG=1;
   fi;
@@ -224,26 +221,55 @@ if [ -f "$MIGRATE" ]; then
   [ -d /data/adb/tricky_store -o -d /data/adb/teesim -o -d /data/adb/omk ] && unset PATCH_COMMENT;
   item "Converting pif.prop to custom.pif.prop with migrate.sh:";
   rm -f pif.json custom.pif.json custom.pif.prop;
-  sh $MIGRATE -i $ARGS pif.prop;
+  sh "$MIGRATE" -i $ARGS pif.prop;
+  _get_adv() {
+    case "$1" in
+      spoofBuild) printf '%s' "$spoofBuild" ;;
+      spoofProps) printf '%s' "$spoofProps" ;;
+      spoofProvider) printf '%s' "$spoofProvider" ;;
+      spoofSignature) printf '%s' "$spoofSignature" ;;
+      spoofVendingFinger) printf '%s' "$spoofVendingFinger" ;;
+      spoofVendingSdk) printf '%s' "$spoofVendingSdk" ;;
+      verboseLogs) printf '%s' "$verboseLogs" ;;
+    esac
+  }
+  _set_adv() {
+    case "$2" in ''|*[!0-9]*) return 1 ;; esac
+    case "$1" in
+      spoofBuild) spoofBuild="$2" ;;
+      spoofProps) spoofProps="$2" ;;
+      spoofProvider) spoofProvider="$2" ;;
+      spoofSignature) spoofSignature="$2" ;;
+      spoofVendingFinger) spoofVendingFinger="$2" ;;
+      spoofVendingSdk) spoofVendingSdk="$2" ;;
+      verboseLogs) verboseLogs="$2" ;;
+    esac
+  }
   if [ -n "$ARGS" ]; then
     grep_config() {
       if [ -f "$2" ]; then
-        case $2 in
-          *.json) grep -m1 "$1" $2 | cut -d\" -f4;;
-          *.prop) grep -m1 "$1=" "$2" | cut -d= -f2 | cut -d\# -f1 | sed 's/[[:space:]]*$//';;
+        case "$2" in
+          *.json) grep -m1 "\"$1\"" "$2" | cut -d\" -f4;;
+          *.prop) grep -m1 "^$1=" "$2" | cut -d= -f2- | cut -d\# -f1 | sed 's/[[:space:]]*$//';;
         esac;
       fi;
     }
-    verboseLogs=$(grep_config "VERBOSE_LOGS" $OLDPIF);
+    _vl=$(grep_config "VERBOSE_LOGS" "$OLDPIF");
+    _set_adv verboseLogs "$_vl" 2>/dev/null || :;
     ADVSETTINGS="spoofBuild spoofProps spoofProvider spoofSignature spoofVendingFinger spoofVendingSdk verboseLogs";
     for SETTING in $ADVSETTINGS; do
-      eval [ -z \"\$$SETTING\" ] \&\& $SETTING=$(grep_config "$SETTING" $OLDPIF);
-      eval TMPVAL=\$$SETTING;
-      [ -n "$TMPVAL" ] && sed -i "s;\($SETTING=\).;\1$TMPVAL;" custom.pif.prop;
+      if [ -z "$(_get_adv "$SETTING")" ]; then
+        _set_adv "$SETTING" "$(grep_config "$SETTING" "$OLDPIF")" 2>/dev/null || :;
+      fi;
+      TMPVAL="$(_get_adv "$SETTING")";
+      case "$TMPVAL" in
+        ''|*[!0-9]*) ;;
+        *) sed -i "s;^\($SETTING=\).*;\1$TMPVAL;" custom.pif.prop ;;
+      esac;
     done;
   fi;
   [ "$PATCH_COMMENT" ] && sed -i 's;ro.build.version.security_patch;#ro.build.version.security_patch;' custom.pif.prop;
-  echo "\n# Canary Released: $CANARY_REL_DATE\n# Estimated Expiry: $CANARY_EXP_DATE" >> custom.pif.prop;
+  printf '\n# Canary Released: %s\n# Estimated Expiry: %s\n' "$CANARY_REL_DATE" "$CANARY_EXP_DATE" >> custom.pif.prop;
   cat custom.pif.prop;
 fi;
 
@@ -281,8 +307,8 @@ EOF
       item "Updating Tricky Store security_patch.txt ...";
       [ -s "$TS_SECPAT" ] || echo "all=" > $TS_SECPAT;
       _sp_nodash=$(printf '%s' "$SECURITY_PATCH" | tr -d '-')
-      grep -qE '^[0-9]{8}$' $TS_SECPAT && sed -i "s/^.*$/$_sp_nodash/" $TS_SECPAT;
-      grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' $TS_SECPAT && sed -i "s/^.*$/$SECURITY_PATCH/" $TS_SECPAT;
+      grep -qE '^[0-9]{8}$' "$TS_SECPAT" && sed -i "s/^[0-9]\{8\}$/$_sp_nodash/" "$TS_SECPAT";
+      grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' "$TS_SECPAT" && sed -i "s/^[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}$/$SECURITY_PATCH/" "$TS_SECPAT";
     fi;
     if ! grep -q 'all=device_default' $TS_SECPAT; then
       grep -q 'all=' $TS_SECPAT && sed -i "s/all=.*/all=$SECURITY_PATCH/" $TS_SECPAT;

@@ -1,2 +1,2 @@
-allow keystore {adb_data_file shell_data_file} file *
-allow crash_dump keystore process *
+allow keystore {adb_data_file shell_data_file} file { open read getattr lock map }
+allow crash_dump keystore process { ptrace signal sigstop }

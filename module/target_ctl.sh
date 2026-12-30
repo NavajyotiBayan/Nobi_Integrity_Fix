@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Nobi Integrity Fix - Target Applications Controller v1.0.6
+# Nobi Integrity Fix - Target Applications Controller v1.0.7
 # Author: NavajyotiBayan
 # Manages /data/adb/tricky_store/nobi/apps.map and nobi/packages,
 # then atomically triggers build_target_txt.sh.
@@ -21,15 +21,27 @@ PKG="${2:-}"
 MODE="${3:-}"
 KB_ARG="${4:-}"
 
+_is_valid_pkg() {
+    printf '%s\n' "$1" | grep -Eq '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$'
+}
+
+_is_valid_kb() {
+    case "$1" in
+        -|keybox.xml) return 0 ;;
+        ""|*..*|-*|*/*) return 1 ;;
+    esac
+    printf '%s\n' "$1" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]*\.xml$'
+}
+
 _rm_map() {
     [ -f "$APPS_MAP" ] || return 0
-    awk -F'\t' -v p="$1" '$1 != p' "$APPS_MAP" 2>/dev/null > "$APPS_MAP.tmp.$$" || :
+    TC_PKG="$1" awk -F'\t' '$1 != ENVIRON["TC_PKG"]' "$APPS_MAP" 2>/dev/null > "$APPS_MAP.tmp.$$" || :
     mv -f "$APPS_MAP.tmp.$$" "$APPS_MAP" 2>/dev/null || rm -f "$APPS_MAP.tmp.$$" 2>/dev/null
 }
 
 _cur_spec() {
     [ -f "$APPS_MAP" ] || return 0
-    awk -F'\t' -v p="$1" '$1 == p { print $2; exit }' "$APPS_MAP" 2>/dev/null
+    TC_PKG="$1" awk -F'\t' '$1 == ENVIRON["TC_PKG"] { print $2; exit }' "$APPS_MAP" 2>/dev/null
 }
 
 _cur_kb() {
@@ -58,7 +70,7 @@ _add_pkg() {
         com.android.vending|com.google.android.gms|com.google.android.gsf) return 0 ;;
     esac
     if [ -f "$PACKAGES" ]; then
-        grep -vFx "$1" "$PACKAGES" 2>/dev/null > "$PACKAGES.tmp.$$" || :
+        grep -vFx -e "$1" "$PACKAGES" 2>/dev/null > "$PACKAGES.tmp.$$" || :
         printf '%s\n' "$1" >> "$PACKAGES.tmp.$$"
         sort -u "$PACKAGES.tmp.$$" > "$PACKAGES.sorted.$$" 2>/dev/null && mv -f "$PACKAGES.sorted.$$" "$PACKAGES" 2>/dev/null || rm -f "$PACKAGES.sorted.$$" 2>/dev/null
         rm -f "$PACKAGES.tmp.$$" 2>/dev/null
@@ -67,14 +79,15 @@ _add_pkg() {
 
 _rm_pkg() {
     if [ -f "$PACKAGES" ]; then
-        grep -vFx "$1" "$PACKAGES" 2>/dev/null > "$PACKAGES.tmp.$$" || :
+        grep -vFx -e "$1" "$PACKAGES" 2>/dev/null > "$PACKAGES.tmp.$$" || :
         mv -f "$PACKAGES.tmp.$$" "$PACKAGES" 2>/dev/null || rm -f "$PACKAGES.tmp.$$" 2>/dev/null
     fi
 }
 
 case "$ACTION" in
     on|enable)
-        [ -n "$PKG" ] || exit 1
+        _is_valid_pkg "$PKG" || { echo "ERR: invalid package name"; exit 1; }
+        case "$MODE" in ""|auto|gen|hack) ;; *) echo "ERR: invalid mode"; exit 1 ;; esac
         _kb=$(_cur_kb "$PKG")
         _rm_map "$PKG"
         if [ -n "$MODE" ]; then
@@ -84,27 +97,30 @@ case "$ACTION" in
         fi
         _add_pkg "$PKG"
         sh "$MODPATH/build_target_txt.sh" "$TARGET_TXT"
-        exit 0
+        exit $?
         ;;
 
     mode)
-        [ -n "$PKG" ] && [ -n "$MODE" ] || exit 1
+        _is_valid_pkg "$PKG" || { echo "ERR: invalid package name"; exit 1; }
+        case "$MODE" in off|auto|gen|hack) ;; *) echo "ERR: invalid mode"; exit 1 ;; esac
         if [ "$MODE" = "off" ]; then
             _rm_pkg "$PKG"
             _rm_map "$PKG"
             printf '%s\toff\n' "$PKG" >> "$APPS_MAP"
         else
             _kb="${KB_ARG:-$(_cur_kb "$PKG")}"
+            _is_valid_kb "$_kb" || { echo "ERR: invalid keybox name"; exit 1; }
             _rm_map "$PKG"
             printf '%s\t%s|%s\n' "$PKG" "${_kb:-"-"}" "$MODE" >> "$APPS_MAP"
             _add_pkg "$PKG"
         fi
         sh "$MODPATH/build_target_txt.sh" "$TARGET_TXT"
-        exit 0
+        exit $?
         ;;
 
     set-kb)
-        [ -n "$PKG" ] && [ -n "$MODE" ] || exit 1
+        _is_valid_pkg "$PKG" || { echo "ERR: invalid package name"; exit 1; }
+        [ -n "$MODE" ] && _is_valid_kb "$MODE" || { echo "ERR: invalid keybox name"; exit 1; }
         _kb="$MODE"
         [ "$_kb" = "keybox.xml" ] && _kb="-"
         _cm=$(_cur_mode "$PKG")
@@ -112,7 +128,7 @@ case "$ACTION" in
         printf '%s\t%s|%s\n' "$PKG" "$_kb" "$_cm" >> "$APPS_MAP"
         _add_pkg "$PKG"
         sh "$MODPATH/build_target_txt.sh" "$TARGET_TXT"
-        exit 0
+        exit $?
         ;;
 
     kb-list)
@@ -131,23 +147,23 @@ case "$ACTION" in
         _src="$MODE"
         [ -n "$_name" ] && [ -s "$_src" ] || { echo "ERR: invalid name or file"; exit 1; }
         case "$_name" in *.xml) ;; *) _name="${_name}.xml" ;; esac
-        [ "$_name" = "keybox.xml" ] && { echo "ERR: use main keybox importer for keybox.xml"; exit 1; }
+        case "$_name" in keybox.xml|*..*|-*) echo "ERR: invalid keybox name"; exit 1 ;; esac
+        printf '%s\n' "$_name" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]*\.xml$' || { echo "ERR: invalid keybox name"; exit 1; }
         head -c 4096 "$_src" | grep -qiE '<[Kk]eybox|<AndroidAttestation' || { echo "ERR: invalid keybox XML"; exit 1; }
-        cp -f "$_src" "$CONFIG_DIR/$_name.tmp.$$" 2>/dev/null && mv -f "$CONFIG_DIR/$_name.tmp.$$" "$CONFIG_DIR/$_name" || { rm -f "$CONFIG_DIR/$_name.tmp.$$"; exit 1; }
-        chmod 600 "$CONFIG_DIR/$_name"
+        cp -f "$_src" "$CONFIG_DIR/$_name.tmp.$$" 2>/dev/null && chmod 600 "$CONFIG_DIR/$_name.tmp.$$" 2>/dev/null && mv -f "$CONFIG_DIR/$_name.tmp.$$" "$CONFIG_DIR/$_name" || { rm -f "$CONFIG_DIR/$_name.tmp.$$"; echo "ERR: copy failed"; exit 1; }
         touch "$IMPORTED" 2>/dev/null
-        grep -Fxq "$_name" "$IMPORTED" 2>/dev/null || printf '%s\n' "$_name" >> "$IMPORTED"
+        grep -Fxq -e "$_name" "$IMPORTED" 2>/dev/null || printf '%s\n' "$_name" >> "$IMPORTED"
         echo "$_name"
         exit 0
         ;;
 
     off|disable)
-        [ -n "$PKG" ] || exit 1
+        _is_valid_pkg "$PKG" || { echo "ERR: invalid package name"; exit 1; }
         _rm_pkg "$PKG"
         _rm_map "$PKG"
         printf '%s\toff\n' "$PKG" >> "$APPS_MAP"
         sh "$MODPATH/build_target_txt.sh" "$TARGET_TXT"
-        exit 0
+        exit $?
         ;;
 
     rebuild)

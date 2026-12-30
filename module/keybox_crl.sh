@@ -162,7 +162,7 @@ fetch_crl() {
     _fetch_url="${CRL_URL}?_cb=${_cb}"
 
     if command -v curl >/dev/null 2>&1; then
-        set -- curl -sSL -D "$_hdr" -w '%{http_code}' -H "Cache-Control: no-cache" -H "Pragma: no-cache" --connect-timeout 10 --max-time 18 -o "$_tmp"
+        set -- curl -sSL --proto '=https' --proto-redir '=https' -D "$_hdr" -w '%{http_code}' -H "Cache-Control: no-cache" -H "Pragma: no-cache" --connect-timeout 10 --max-time 18 -o "$_tmp"
         [ -n "$_crl_etag" ] && set -- "$@" -H "If-None-Match: ${_crl_etag}"
         _code=$(bounded 20 "$@" "$_fetch_url" 2>/dev/null | tr -d ' \r\n')
         if [ "$_code" = "304" ] && [ -s "$CRL_CACHE" ]; then

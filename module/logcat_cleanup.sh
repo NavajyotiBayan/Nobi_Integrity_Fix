@@ -60,31 +60,46 @@ done
 rm -f /data/local/tmp/Nobi_Integrity_Fix*.log 2>/dev/null
 
 # --- 2. ANR / tombstone scrub (per-line sed, never full delete) ---
+_scrub_file() {
+  _sf="$1"
+  [ -f "$_sf" ] && [ ! -L "$_sf" ] || return 1
+  _now=$(date +%s 2>/dev/null || echo 0)
+  _mt=$(stat -c %Y "$_sf" 2>/dev/null || echo 0)
+  # Skip files written in the last 120s so we never clobber an active trace/tombstone.
+  if [ "$_now" -gt 0 ] && [ "$_mt" -gt 0 ] && [ $((_now - _mt)) -lt 120 ]; then
+    return 1
+  fi
+  grep -qE 'TEESimulator|aswatcher|Nobi_Integrity_Fix' "$_sf" 2>/dev/null || return 1
+  _mode=$(stat -c %a "$_sf" 2>/dev/null)
+  _own=$(stat -c '%u:%g' "$_sf" 2>/dev/null)
+  sed -i "/$pat/d" "$_sf" 2>/dev/null || return 1
+  [ -n "$_own" ] && chown "$_own" "$_sf" 2>/dev/null || :
+  [ -n "$_mode" ] && chmod "$_mode" "$_sf" 2>/dev/null || :
+  command -v restorecon >/dev/null 2>&1 && restorecon "$_sf" 2>/dev/null || :
+  return 0
+}
+
 scrub_traces() {
   local changed=0
   local pat='TEESimulator\|aswatcher\|Nobi_Integrity_Fix\|libinject\|libTEESimulator\|supervisor'
 
+  if [ -f "${AS_DIR:-/data/adb/tricky_store/nobi}/boot_guard" ] && grep -q '^pending=1' "${AS_DIR:-/data/adb/tricky_store/nobi}/boot_guard" 2>/dev/null; then
+    return 0
+  fi
+
   for anr in /data/anr/anr_* /data/anr/traces.txt; do
-    [ -f "$anr" ] || continue
-    grep -q "TEESimulator\|aswatcher\|Nobi_Integrity_Fix" "$anr" 2>/dev/null && {
-      sed -i "/$pat/d" "$anr" 2>/dev/null
-      command -v restorecon >/dev/null 2>&1 && restorecon "$anr" 2>/dev/null || :
+    if _scrub_file "$anr"; then
       log_private "sanitized ANR: $anr"
       changed=1
-    }
+    fi
   done
 
-  if [ ! -f "${AS_DIR:-/data/adb/tricky_store/nobi}/boot_guard" ] || ! grep -q '^pending=1' "${AS_DIR:-/data/adb/tricky_store/nobi}/boot_guard" 2>/dev/null; then
-    for tomb in /data/tombstones/tombstone_*; do
-      [ -f "$tomb" ] || continue
-      grep -q "TEESimulator\|aswatcher\|Nobi_Integrity_Fix" "$tomb" 2>/dev/null && {
-        sed -i "/$pat/d" "$tomb" 2>/dev/null
-        command -v restorecon >/dev/null 2>&1 && restorecon "$tomb" 2>/dev/null || :
-        log_private "sanitized tombstone: $tomb"
-        changed=1
-      }
-    done
-  fi
+  for tomb in /data/tombstones/tombstone_*; do
+    if _scrub_file "$tomb"; then
+      log_private "sanitized tombstone: $tomb"
+      changed=1
+    fi
+  done
 
   [ "$changed" = 1 ] && log_private "traces scrubbed"
 }

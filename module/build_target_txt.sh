@@ -27,6 +27,7 @@ _asmd=$(cd "${0%/*}" 2>/dev/null && pwd); [ -f "$_asmd/as_store.sh" ] || _asmd=/
 pm list packages >/dev/null 2>&1 || exit 1
 
 ALL=$(pm list packages 2>/dev/null | sed 's/^package://')
+[ -n "$ALL" ] || exit 1
 
 # Forced live -- always !, never downgrade.
 FORCED_LIST="
@@ -56,7 +57,7 @@ DETECTORS_AUTO="
 com.eltavine.duckdetector
 "
 
-is_installed() { printf '%s\n' "$ALL" | grep -Fxq "$1"; }
+is_installed() { printf '%s\n' "$ALL" | grep -Fxq -e "$1"; }
 
 # The base app pool: ONLY forced Google trio + attestation testers + user's custom packages.
 # Mass auto-whitelisting of user apps (`pm list packages -3`) is strictly disabled to prevent
@@ -135,7 +136,7 @@ FORCED="com.android.vending com.google.android.gms com.google.android.gsf$_gen_d
             }' "$MAP" | sort | awk -F'\t' '
             $1!=prev{ printf "\n[%s]\n", $1; prev=$1 } { print $2 }'
     fi
-} > "${TGT}.tmp.$$" && mv -f "${TGT}.tmp.$$" "$TGT" || rm -f "${TGT}.tmp.$$"
+} > "${TGT}.tmp.$$" && mv -f "${TGT}.tmp.$$" "$TGT" || { rm -f "${TGT}.tmp.$$"; exit 1; }
 
 # --- GC orphaned WebUI-imported keyboxes ---------------------------------
 # The WebUI records every keybox it imports into nobi/imported (one
@@ -158,13 +159,15 @@ if [ -f "$MANIFEST" ]; then
     fi
     NEWMAN=""
     while IFS= read -r fn; do
-        [ -n "$fn" ] || continue
-        [ "$fn" = "keybox.xml" ] && continue
-        if printf '%s\n' "$REFERENCED" | grep -Fxq "$fn"; then
+        case "$fn" in
+            ""|keybox.xml|*..*|-*|*/*) continue ;;
+        esac
+        printf '%s\n' "$fn" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]*\.xml$' || continue
+        if printf '%s\n' "$REFERENCED" | grep -Fxq -e "$fn"; then
             NEWMAN="${NEWMAN}${fn}
 "                                       # still used -> keep file + manifest line
         else
-            rm -f "$CFG_DIR/$fn" 2>/dev/null    # orphan -> delete the keybox file
+            rm -f -- "$CFG_DIR/$fn" 2>/dev/null    # orphan -> delete the keybox file
         fi
     done < "$MANIFEST"
     printf '%s' "$NEWMAN" > "$MANIFEST.tmp.$$" && mv -f "$MANIFEST.tmp.$$" "$MANIFEST" || rm -f "$MANIFEST.tmp.$$"

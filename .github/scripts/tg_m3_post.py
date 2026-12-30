@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -233,7 +234,13 @@ def load_fonts() -> dict[str, ImageFont.FreeTypeFont | ImageFont.ImageFont]:
     }
     loaded = {}
     for key, (path, sz) in sizes.items():
-        loaded[key] = ImageFont.truetype(path, sz) if path else ImageFont.load_default()
+        if path:
+            loaded[key] = ImageFont.truetype(path, sz)
+        else:
+            try:
+                loaded[key] = ImageFont.load_default(size=sz)
+            except TypeError:
+                loaded[key] = ImageFont.load_default()
     return loaded
 
 
@@ -293,10 +300,13 @@ def draw_status_circle(
 def format_validity_hero(validity: str) -> str:
     """Turn a free-form validity string (e.g. '13 Days Remaining') into an oversized Bento metric."""
     raw = validity.strip()
+    low = raw.lower()
+    if any(tok in low for tok in ("expired", "ago")) or re.search(r"-\s*\d+\s*(?:day|days|d\b)", low):
+        return "EXP"
     m = re.search(r"(\d+)\s*(?:day|days|d\b)", raw, re.I)
     if m:
         return f"{m.group(1)}d"
-    if "today" in raw.lower():
+    if "today" in low:
         return "0d"
     return "LIVE"
 
@@ -332,7 +342,7 @@ def fit_text_font(
         bb = draw.textbbox((0, 0), text, font=cur)
         if (bb[2] - bb[0]) <= max_width:
             return cur
-        cur_size -= 4
+        cur_size = max(min_size, cur_size - 4)
         cur = ImageFont.truetype(path, cur_size)
     return cur
 
@@ -425,16 +435,15 @@ def read_module_meta(repo_root: Path) -> tuple[str, str]:
     prop = (repo_root / "module" / "module.prop").read_text(encoding="utf-8")
     ver_m = re.search(r"^version=(.+)$", prop, re.M)
     code_m = re.search(r"^versionCode=(\d+)$", prop, re.M)
-    return (
-        ver_m.group(1).strip() if ver_m else "v1.0.5",
-        code_m.group(1).strip() if code_m else "1005",
-    )
+    if not ver_m or not code_m:
+        raise SystemExit("ERROR: version or versionCode missing from module/module.prop")
+    return ver_m.group(1).strip(), code_m.group(1).strip()
 
 
 def extract_changelog_bullets(repo_root: Path, version: str) -> list[str]:
     """Extract bullet lines from changelog.md for version."""
     cl = (repo_root / "changelog.md").read_text(encoding="utf-8")
-    sec = re.search(rf"^## {re.escape(version)}.*?(?=^## |\Z)", cl, re.M | re.S)
+    sec = re.search(rf"^## {re.escape(version)}(?:\s|$).*?(?=^## |\Z)", cl, re.M | re.S)
     if not sec:
         return []
     bullets = []
@@ -445,19 +454,40 @@ def extract_changelog_bullets(repo_root: Path, version: str) -> list[str]:
     return bullets
 
 
+_MD_INLINE_RE = re.compile(r"`([^`]+)`|\*\*([^*\n]+?)\*\*")
+
+
 def md_inline_to_tg_html(text: str) -> str:
-    """Safely convert Markdown inline **bold** and `code` into Telegram HTML tags."""
-    out = html.escape(text, quote=False)
-    out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
-    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
-    return out
+    """Single-pass Markdown inline converter (**bold** and opaque `code`) to Telegram HTML."""
+    parts: list[str] = []
+    pos = 0
+    for m in _MD_INLINE_RE.finditer(text):
+        if m.start() > pos:
+            parts.append(html.escape(text[pos:m.start()], quote=False))
+        if m.group(1) is not None:
+            parts.append(f"<code>{html.escape(m.group(1), quote=False)}</code>")
+        else:
+            parts.append(f"<b>{html.escape(m.group(2), quote=False)}</b>")
+        pos = m.end()
+    if pos < len(text):
+        parts.append(html.escape(text[pos:], quote=False))
+    return "".join(parts)
+
+
+def _utf16_len(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
 
 
 def zip_sha256_prefix(repo_root: Path, version: str) -> tuple[str, str]:
     """Return (zip_filename, short_sha256) if out/Nobi_Integrity_Fix-<ver>.zip exists."""
-    zpath = repo_root / "out" / f"Nobi_Integrity_Fix-{version}.zip"
+    if not re.fullmatch(r"v?[0-9A-Za-z._-]+", version) or ".." in version:
+        raise SystemExit(f"ERROR: invalid version string: {version!r}")
+    out_dir = (repo_root / "out").resolve()
+    zpath = (out_dir / f"Nobi_Integrity_Fix-{version}.zip").resolve()
+    if zpath.parent != out_dir:
+        raise SystemExit(f"ERROR: unsafe zip path for version: {version!r}")
     if not zpath.is_file():
-        return (f"Nobi_Integrity_Fix-{version}.zip", "")
+        return (zpath.name, "")
     digest = hashlib.sha256(zpath.read_bytes()).hexdigest()[:12]
     return (zpath.name, digest)
 
@@ -482,73 +512,84 @@ def build_caption_and_keyboard(
     kb_supported: str = "BASIC · DEVICE · 🟢 STRONG",
     kb_validity: str = "Active (Cloud Shield)",
     kb_thanks: str = "Thank you all for your continued support!",
+    release_tag: str = "",
 ) -> tuple[str, dict]:
-    """Build Telegram HTML caption (<= 1024 chars) and inline keyboard markup."""
+    """Build Telegram HTML caption (<= 1024 UTF-16 code units, balanced HTML) and inline keyboard."""
+    max_u16 = 1000
     thanks_line = f"❤️ <b>{html.escape(kb_thanks)}</b>"
-    note_lines = [f"• {md_inline_to_tg_html(b)}" for b in bullets]
+    tag = release_tag.strip() or version
 
-    if kind == "kb_live":
-        caption = _format_ruled_caption(
-            "🚀 <b>STRONG KEYBOX IS LIVE!</b>",
-            [
+    def _render_with_bullets(cur_bullets: list[str]) -> str:
+        note_lines = [f"• {md_inline_to_tg_html(b)}" for b in cur_bullets]
+        if kind == "kb_live":
+            body = [
                 f"🟢 <b>Status:</b> {html.escape(kb_status)}",
                 f"🔑 <b>Supported:</b> {html.escape(kb_supported)}",
                 "",
                 f"⏳ <b>Validity:</b> {html.escape(kb_validity)}",
-            ],
-            thanks_line,
-        )
-    elif kind == "release":
-        body = [
-            f"✅ <b>Build:</b> <code>{html.escape(version)} ({html.escape(version_code)})</code> · <b>Android:</b> <code>10-17</code>",
-            f"🔑 <b>All Green:</b> <code>{html.escape(profiles_note)}</code>",
-        ]
-        if len(note_lines) == 1:
-            body.append(f"📦 <b>Highlights:</b> {note_lines[0][2:]}")
-        elif note_lines:
-            body.append("📦 <b>Highlights:</b>")
-            body.extend(note_lines)
-        if short_sha:
-            body.append(f"📄 <b>SHA-256:</b> <code>{html.escape(short_sha)}...</code> (<code>{html.escape(zip_name)}</code>)")
-        caption = _format_ruled_caption(f"🆕 <b>Nobi Integrity Fix {html.escape(version)}</b>", body, thanks_line)
-    elif kind == "kb_clean":
-        body = [
-            "🟢 <b>Status:</b> Active &amp; CRL Clean",
-            f"🔑 <b>Supported:</b> {html.escape(kb_supported)}",
-            "📲 <b>Sync:</b> WebUI → <code>Keybox</code> → <code>Sync Cloud Keybox Now</code>",
-            *note_lines,
-        ]
-        caption = _format_ruled_caption("🛡️ <b>CLOUD SHIELD VERIFIED CLEAN!</b>", body, thanks_line)
-    elif kind == "kb_revoked":
-        body = [
-            "🔴 <b>Status:</b> Shared Keybox Revoked · Rotation Queued",
-            "🔒 <b>Custom XML:</b> Local custom <code>.xml</code> users unaffected",
-            "⏳ <b>Action:</b> Enable <code>Custom Local Keybox Mode</code> or wait for rotation",
-            *note_lines,
-        ]
-        caption = _format_ruled_caption(
-            "⚠️ <b>KEYBOX FLAGGED IN GOOGLE CRL!</b>",
-            body,
-            "🛡️ <b>Stay tuned — fresh keybox rotation incoming!</b>",
-        )
-    else:
+            ]
+            if note_lines:
+                body.extend(["", *note_lines])
+            return _format_ruled_caption("🚀 <b>STRONG KEYBOX IS LIVE!</b>", body, thanks_line)
+        if kind == "release":
+            body = [
+                f"✅ <b>Build:</b> <code>{html.escape(version)} ({html.escape(version_code)})</code> · <b>Android:</b> <code>10-17</code>",
+                f"🔑 <b>All Green:</b> <code>{html.escape(profiles_note)}</code>",
+            ]
+            if len(note_lines) == 1:
+                body.append(f"📦 <b>Highlights:</b> {note_lines[0][2:]}")
+            elif note_lines:
+                body.append("📦 <b>Highlights:</b>")
+                body.extend(note_lines)
+            if short_sha:
+                body.append(f"📄 <b>SHA-256:</b> <code>{html.escape(short_sha)}...</code> (<code>{html.escape(zip_name)}</code>)")
+            return _format_ruled_caption(f"🆕 <b>Nobi Integrity Fix {html.escape(version)}</b>", body, thanks_line)
+        if kind == "kb_clean":
+            body = [
+                "🟢 <b>Status:</b> Active &amp; CRL Clean",
+                f"🔑 <b>Supported:</b> {html.escape(kb_supported)}",
+                "📲 <b>Sync:</b> WebUI → <code>Keybox</code> → <code>Sync Cloud Keybox Now</code>",
+                *note_lines,
+            ]
+            return _format_ruled_caption("🛡️ <b>CLOUD SHIELD VERIFIED CLEAN!</b>", body, thanks_line)
+        if kind == "kb_revoked":
+            body = [
+                "🔴 <b>Status:</b> Shared Keybox Revoked · Rotation Queued",
+                "🔒 <b>Custom XML:</b> Local custom <code>.xml</code> users unaffected",
+                "⏳ <b>Action:</b> Enable <code>Custom Local Keybox Mode</code> or wait for rotation",
+                *note_lines,
+            ]
+            return _format_ruled_caption(
+                "⚠️ <b>KEYBOX FLAGGED IN GOOGLE CRL!</b>",
+                body,
+                "🛡️ <b>Stay tuned — fresh keybox rotation incoming!</b>",
+            )
         body = [
             f"🟢 <b>Targets:</b> <code>{html.escape(profiles_note)}</code>",
             f"🔑 <b>Tiers:</b> {html.escape(kb_supported)}",
             "📲 <b>Path:</b> WebUI → <code>Profiles</code> → <code>Scan Online Canary List</code>",
             *note_lines,
         ]
-        caption = _format_ruled_caption("🎯 <b>PROFILE ADVISORY · ALL GREEN!</b>", body, thanks_line)
+        return _format_ruled_caption("🎯 <b>PROFILE ADVISORY · ALL GREEN!</b>", body, thanks_line)
 
-    if len(caption) > 1000:
-        caption = caption[:997] + "..."
+    # Budget bullets BEFORE HTML wrapping so rendered tags are never sliced mid-tag.
+    trimmed_bullets = list(bullets)
+    caption = _render_with_bullets(trimmed_bullets)
+    while _utf16_len(caption) > max_u16 and trimmed_bullets:
+        trimmed_bullets.pop()
+        if trimmed_bullets:
+            caption = _render_with_bullets([*trimmed_bullets, "…"])
+        else:
+            caption = _render_with_bullets([])
 
-    dl_url = f"{REPO_URL}/releases/download/{version}/{zip_name}" if kind == "release" else f"{REPO_URL}/releases/latest"
-    cl_url = f"{REPO_URL}/releases/tag/{version}" if kind == "release" else f"{REPO_URL}/blob/main/changelog.md"
+    enc_tag = urllib.parse.quote(tag, safe="")
+    enc_zip = urllib.parse.quote(zip_name, safe="")
+    dl_url = f"{REPO_URL}/releases/download/{enc_tag}/{enc_zip}" if kind == "release" else f"{REPO_URL}/releases/latest"
+    cl_url = f"{REPO_URL}/releases/tag/{enc_tag}" if kind == "release" else f"{REPO_URL}/blob/main/changelog.md"
     kb = {
         "inline_keyboard": [
             [
-                {"text": f"Download {version} ZIP" if kind == "release" else "Latest Release", "url": dl_url},
+                {"text": f"Download {tag} ZIP" if kind == "release" else "Latest Release", "url": dl_url},
                 {"text": "Changelog", "url": cl_url},
             ],
             [
@@ -578,10 +619,11 @@ def post_photo(token: str, chat_id: str, photo_path: Path, caption: str, reply_m
                 f"{v}\r\n"
             ).encode("utf-8")
         )
+    safe_fname = re.sub(r"[^A-Za-z0-9._-]", "_", photo_path.name) or "card.png"
     parts.append(
         (
             f"--{boundary}\r\n"
-            f'Content-Disposition: form-data; name="photo"; filename="{photo_path.name}"\r\n'
+            f'Content-Disposition: form-data; name="photo"; filename="{safe_fname}"\r\n'
             f"Content-Type: image/png\r\n\r\n"
         ).encode("utf-8")
         + photo_path.read_bytes()
@@ -597,12 +639,19 @@ def post_photo(token: str, chat_id: str, photo_path: Path, caption: str, reply_m
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            raw = resp.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace")
         raise SystemExit(f"ERROR: Telegram sendPhoto failed (HTTP {exc.code}): {err_body}") from None
     except urllib.error.URLError as exc:
         raise SystemExit(f"ERROR: Telegram request failed: {exc.reason}") from None
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"ERROR: Telegram returned non-JSON response: {exc}") from None
+    if not isinstance(payload, dict) or payload.get("ok") is not True:
+        raise SystemExit(f"ERROR: Telegram sendPhoto rejected request: {payload}")
+    return payload
 
 
 def main() -> None:
@@ -610,6 +659,7 @@ def main() -> None:
     parser.add_argument("--kind", choices=sorted(CARD_PRESETS), default="release")
     parser.add_argument("--theme", choices=["dark", "light"], default="dark")
     parser.add_argument("--version", default="", help="Override version (defaults to module/module.prop)")
+    parser.add_argument("--release-tag", default="", help="Published GitHub release tag for download/changelog links")
     parser.add_argument("--version-code", default="", help="Override versionCode")
     parser.add_argument("--note", action="append", default=[], help="Custom bullet line (repeatable)")
     parser.add_argument("--profiles", default="Google Pixel Tablet / Google Pixel 11 series")
@@ -653,6 +703,7 @@ def main() -> None:
         kb_supported=args.supported,
         kb_validity=args.validity,
         kb_thanks=args.thanks,
+        release_tag=args.release_tag,
     )
 
     if args.render_only:

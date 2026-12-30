@@ -157,6 +157,7 @@ _kv_get() {
     # caller running under `set -e` must not die just because a setting has
     # never been written.
     [ -f "$1" ] || return 0
+    case "$2" in ''|*[!A-Za-z0-9_.-]*) return 0 ;; esac
     sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1
     return 0
 }
@@ -165,11 +166,10 @@ _kv_set() {
     # _kv_set <file> <key> <value> — rewritten through a temp file, so a kill
     # mid-write can never leave a half-line the next boot reads as garbage.
     as_init
-    _kvf="$1"; _kvk="$2"; _kvv="$3"
-    [ -f "$_kvf" ] || : > "$_kvf"
-    { grep -v "^$_kvk=" "$_kvf" 2>/dev/null; echo "$_kvk=$_kvv"; } > "$_kvf.new.$$" 2>/dev/null &&
-        mv -f "$_kvf.new.$$" "$_kvf" 2>/dev/null || rm -f "$_kvf.new.$$" 2>/dev/null
-    chmod 600 "$_kvf" 2>/dev/null || :
+    _kvf="$1"; _kvk="$2"; _kvv=$(printf '%s' "$3" | tr -d '\r\n')
+    case "$_kvk" in ''|*[!A-Za-z0-9_.-]*) unset _kvf _kvk _kvv; return 1 ;; esac
+    [ -f "$_kvf" ] || ( umask 077 && : > "$_kvf" )
+    ( umask 077 && { awk -v k="$_kvk" 'index($0, k "=") != 1 { print }' "$_kvf" 2>/dev/null; printf '%s=%s\n' "$_kvk" "$_kvv"; } > "$_kvf.new.$$" 2>/dev/null && chmod 600 "$_kvf.new.$$" 2>/dev/null && mv -f "$_kvf.new.$$" "$_kvf" 2>/dev/null ) || rm -f "$_kvf.new.$$" 2>/dev/null
     unset _kvf _kvk _kvv
     return 0
 }
@@ -179,8 +179,8 @@ _kv_del() {
     # nothing to print, which is exit 1 and not an error here, so the status is
     # swallowed rather than handed to a caller running under `set -e`.
     [ -f "$1" ] || return 0
-    grep -v "^$2=" "$1" 2>/dev/null > "$1.new.$$" || :
-    mv -f "$1.new.$$" "$1" 2>/dev/null || rm -f "$1.new.$$" 2>/dev/null
+    case "$2" in ''|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+    ( umask 077 && awk -v k="$2" 'index($0, k "=") != 1 { print }' "$1" 2>/dev/null > "$1.new.$$" && chmod 600 "$1.new.$$" 2>/dev/null && mv -f "$1.new.$$" "$1" 2>/dev/null ) || rm -f "$1.new.$$" 2>/dev/null
     return 0
 }
 
@@ -467,7 +467,7 @@ as_cli() {
             # from, in one shell round trip. Sensitive credentials masked.
             for _k in $AS_KEYS; do
                 _val=$(as_get "$_k")
-                if { [ "$_k" = "github_token" ] || [ "$_k" = "keybox_api_key" ]; } && [ -n "$_val" ]; then
+                if { [ "$_k" = "github_token" ] || [ "$_k" = "keybox_api_key" ] || [ "$_k" = "keybox_url" ]; } && [ -n "$_val" ]; then
                     echo "$_k=[PROTECTED]"
                 else
                     echo "$_k=$_val"
