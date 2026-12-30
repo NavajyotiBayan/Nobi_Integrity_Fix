@@ -55,38 +55,10 @@ _SAPPHIRE_THEME = {
     },
 }
 
-_EMERALD_THEME = {
-    "dark": {
-        "bg": (13, 20, 16),
-        "card": (20, 31, 24),
-        "border": (43, 70, 53),
-        "hero_bg": (25, 41, 32),
-        "tile": (32, 52, 41),
-        "metric_bg": (19, 85, 45),
-        "metric_fg": (203, 247, 216),
-        "pill_bg": (19, 77, 41),
-        "pill_fg": (196, 242, 210),
-        "accent": (127, 224, 157),
-        "text": (234, 244, 237),
-        "sub": (155, 184, 165),
-        "badge_bg": (14, 65, 34),
-    },
-    "light": {
-        "bg": (236, 246, 239),
-        "card": (255, 255, 255),
-        "border": (192, 222, 200),
-        "hero_bg": (242, 250, 244),
-        "tile": (224, 243, 230),
-        "metric_bg": (196, 238, 208),
-        "metric_fg": (8, 48, 22),
-        "pill_bg": (200, 240, 211),
-        "pill_fg": (8, 48, 22),
-        "accent": (22, 109, 55),
-        "text": (18, 29, 22),
-        "sub": (77, 100, 85),
-        "badge_bg": (177, 221, 189),
-    },
-}
+def _sapphire_tinted(overrides: dict[str, dict[str, tuple[int, ...]]]) -> dict[str, dict[str, tuple[int, ...]]]:
+    """Return Cobalt Sapphire shell colors with tinted status/metric accents."""
+    return {mode: {**_SAPPHIRE_THEME[mode], **overrides[mode]} for mode in ("dark", "light")}
+
 
 CARD_PRESETS = {
     "release": {
@@ -97,7 +69,6 @@ CARD_PRESETS = {
         "tier_sub": "SUPPORTED TIER",
         "footer_left": "NAVAJYOTI BAYAN · GPL-3.0",
         "footer_right": "KSU / APATCH / MAGISK",
-        "quote_title": "Release Highlights",
         **_SAPPHIRE_THEME,
     },
     "kb_live": {
@@ -108,7 +79,6 @@ CARD_PRESETS = {
         "tier_sub": "ATTESTATION ACTIVE",
         "footer_left": "NOBI CLOUD SHIELD",
         "footer_right": "SYNC IN WEBUI OR ACTION",
-        "quote_title": "Keybox Provisioning",
         **_SAPPHIRE_THEME,
     },
     "kb_clean": {
@@ -119,8 +89,26 @@ CARD_PRESETS = {
         "tier_sub": "ATTESTATION ACTIVE",
         "footer_left": "CLOUD SHIELD WATCHDOG",
         "footer_right": "SYNC IN WEBUI OR ACTION",
-        "quote_title": "Cloud Shield Verified Clean",
-        **_EMERALD_THEME,
+        **_sapphire_tinted(
+            {
+                "dark": {
+                    "metric_bg": (13, 85, 97),
+                    "metric_fg": (202, 247, 252),
+                    "pill_bg": (14, 77, 87),
+                    "pill_fg": (191, 244, 250),
+                    "badge_bg": (10, 65, 74),
+                    "accent": (120, 220, 232),
+                },
+                "light": {
+                    "metric_bg": (191, 234, 240),
+                    "metric_fg": (6, 51, 59),
+                    "pill_bg": (196, 237, 243),
+                    "pill_fg": (7, 54, 62),
+                    "badge_bg": (169, 217, 224),
+                    "accent": (12, 107, 122),
+                },
+            }
+        ),
     },
     "kb_revoked": {
         "pill": "CRL REVOKED ALERT",
@@ -130,37 +118,26 @@ CARD_PRESETS = {
         "tier_sub": "ATTESTATION TIER",
         "footer_left": "CLOUD SHIELD WATCHDOG",
         "footer_right": "CUSTOM .XML UNAFFECTED",
-        "quote_title": "Keybox Status Notice",
-        "dark": {
-            "bg": (23, 16, 17),
-            "card": (33, 22, 23),
-            "border": (84, 52, 55),
-            "hero_bg": (45, 29, 31),
-            "tile": (56, 35, 38),
-            "metric_bg": (105, 0, 5),
-            "metric_fg": (255, 218, 214),
-            "pill_bg": (105, 0, 5),
-            "pill_fg": (255, 218, 214),
-            "accent": (255, 180, 171),
-            "text": (244, 229, 229),
-            "sub": (199, 169, 171),
-            "badge_bg": (80, 0, 4),
-        },
-        "light": {
-            "bg": (253, 241, 240),
-            "card": (255, 255, 255),
-            "border": (231, 193, 190),
-            "hero_bg": (252, 244, 243),
-            "tile": (249, 227, 225),
-            "metric_bg": (249, 222, 220),
-            "metric_fg": (65, 14, 11),
-            "pill_bg": (249, 222, 220),
-            "pill_fg": (65, 14, 11),
-            "accent": (179, 38, 30),
-            "text": (36, 20, 20),
-            "sub": (102, 73, 73),
-            "badge_bg": (229, 199, 197),
-        },
+        **_sapphire_tinted(
+            {
+                "dark": {
+                    "metric_bg": (125, 35, 52),
+                    "metric_fg": (255, 220, 226),
+                    "pill_bg": (110, 31, 46),
+                    "pill_fg": (255, 214, 221),
+                    "badge_bg": (93, 24, 37),
+                    "accent": (255, 158, 174),
+                },
+                "light": {
+                    "metric_bg": (250, 212, 220),
+                    "metric_fg": (84, 15, 29),
+                    "pill_bg": (248, 220, 226),
+                    "pill_fg": (84, 15, 29),
+                    "badge_bg": (234, 185, 196),
+                    "accent": (158, 35, 57),
+                },
+            }
+        ),
     },
     "advisory": {
         "pill": "PROFILE ADVISORY",
@@ -170,37 +147,26 @@ CARD_PRESETS = {
         "tier_sub": "SUPPORTED TIER",
         "footer_left": "ONLINE CANARY FETCH",
         "footer_right": "TANGORPRO · GRIZZLY",
-        "quote_title": "Profile Guidance",
-        "dark": {
-            "bg": (22, 18, 12),
-            "card": (31, 25, 17),
-            "border": (71, 57, 38),
-            "hero_bg": (41, 33, 22),
-            "tile": (51, 41, 27),
-            "metric_bg": (117, 77, 12),
-            "metric_fg": (255, 235, 199),
-            "pill_bg": (97, 64, 10),
-            "pill_fg": (255, 228, 181),
-            "accent": (246, 201, 120),
-            "text": (247, 241, 231),
-            "sub": (196, 179, 155),
-            "badge_bg": (89, 58, 9),
-        },
-        "light": {
-            "bg": (251, 245, 234),
-            "card": (255, 255, 255),
-            "border": (230, 213, 184),
-            "hero_bg": (253, 249, 241),
-            "tile": (247, 235, 214),
-            "metric_bg": (245, 220, 176),
-            "metric_fg": (61, 38, 2),
-            "pill_bg": (247, 224, 183),
-            "pill_fg": (61, 38, 2),
-            "accent": (140, 91, 7),
-            "text": (36, 28, 16),
-            "sub": (110, 92, 66),
-            "badge_bg": (224, 200, 158),
-        },
+        **_sapphire_tinted(
+            {
+                "dark": {
+                    "metric_bg": (27, 89, 120),
+                    "metric_fg": (213, 241, 255),
+                    "pill_bg": (23, 75, 102),
+                    "pill_fg": (205, 238, 255),
+                    "badge_bg": (19, 66, 90),
+                    "accent": (124, 200, 240),
+                },
+                "light": {
+                    "metric_bg": (204, 234, 252),
+                    "metric_fg": (7, 50, 71),
+                    "pill_bg": (211, 237, 252),
+                    "pill_fg": (7, 50, 71),
+                    "badge_bg": (179, 217, 240),
+                    "accent": (14, 100, 145),
+                },
+            }
+        ),
     },
 }
 
@@ -278,8 +244,9 @@ def draw_shield_glyph(
     fg: tuple[int, ...],
     bg: tuple[int, ...],
     scale: float = 0.84,
+    alert: bool = False,
 ) -> None:
-    """Draw a vector M3 shield + checkmark emblem centered at (cx, cy) on a 2x canvas."""
+    """Draw a vector M3 shield with checkmark or alert exclamation at (cx, cy) on a 2x canvas."""
     pts = [
         (cx + int(dx * scale), cy + int(dy * scale))
         for dx, dy in [
@@ -294,8 +261,15 @@ def draw_shield_glyph(
         ]
     ]
     draw.polygon(pts, fill=fg)
-    chk = [(cx + int(dx * scale), cy + int(dy * scale)) for dx, dy in [(-16, 2), (-4, 14), (18, -10)]]
-    draw.line(chk, fill=bg, width=max(4, int(9 * scale)), joint="curve")
+    if alert:
+        w_line = max(4, int(9 * scale))
+        draw.line([(cx, cy - int(18 * scale)), (cx, cy + int(6 * scale))], fill=bg, width=w_line)
+        r_dot = max(3, int(5 * scale))
+        dy_dot = cy + int(21 * scale)
+        draw.ellipse((cx - r_dot, dy_dot - r_dot, cx + r_dot, dy_dot + r_dot), fill=bg)
+    else:
+        chk = [(cx + int(dx * scale), cy + int(dy * scale)) for dx, dy in [(-16, 2), (-4, 14), (18, -10)]]
+        draw.line(chk, fill=bg, width=max(4, int(9 * scale)), joint="curve")
 
 
 def draw_status_circle(
@@ -387,7 +361,7 @@ def render_card(
     # Top-Left Hero Bento Tile (1592 x 736)
     draw.rounded_rectangle((124, 124, 1716, 860), radius=64, fill=pal["hero_bg"])
     draw.rounded_rectangle((200, 196, 344, 340), radius=44, fill=pal["pill_bg"])
-    draw_shield_glyph(draw, 272, 268, pal["pill_fg"], pal["pill_bg"], scale=0.84)
+    draw_shield_glyph(draw, 272, 268, pal["pill_fg"], pal["pill_bg"], scale=0.84, alert=(kind == "kb_revoked"))
 
     pill_txt = cfg["pill"]
     pill_bb = draw.textbbox((0, 0), pill_txt, font=fonts["pill"])
@@ -488,6 +462,14 @@ def zip_sha256_prefix(repo_root: Path, version: str) -> tuple[str, str]:
     return (zpath.name, digest)
 
 
+def _format_ruled_caption(header: str, body_lines: list[str], footer: str) -> str:
+    """Format a uniform ruled Telegram HTML caption block."""
+    parts = [header, ""]
+    parts.extend(body_lines)
+    parts.extend(["", "━━━━━━━━━━━━━━━━━━", footer, "━━━━━━━━━━━━━━━━━━"])
+    return "\n".join(parts)
+
+
 def build_caption_and_keyboard(
     kind: str,
     version: str,
@@ -502,57 +484,61 @@ def build_caption_and_keyboard(
     kb_thanks: str = "Thank you all for your continued support!",
 ) -> tuple[str, dict]:
     """Build Telegram HTML caption (<= 1024 chars) and inline keyboard markup."""
-    cfg = CARD_PRESETS[kind]
+    thanks_line = f"❤️ <b>{html.escape(kb_thanks)}</b>"
+    note_lines = [f"• {md_inline_to_tg_html(b)}" for b in bullets]
 
     if kind == "kb_live":
-        caption = "\n".join(
+        caption = _format_ruled_caption(
+            "🚀 <b>STRONG KEYBOX IS LIVE!</b>",
             [
-                "🚀 <b>STRONG KEYBOX IS LIVE!</b>",
-                "",
                 f"🟢 <b>Status:</b> {html.escape(kb_status)}",
                 f"🔑 <b>Supported:</b> {html.escape(kb_supported)}",
                 "",
                 f"⏳ <b>Validity:</b> {html.escape(kb_validity)}",
-                "",
-                "━━━━━━━━━━━━━━━━━━",
-                f"❤️ <b>{html.escape(kb_thanks)}</b>",
-                "━━━━━━━━━━━━━━━━━━",
-            ]
+            ],
+            thanks_line,
+        )
+    elif kind == "release":
+        body = [
+            f"✅ <b>Build:</b> <code>{html.escape(version)} ({html.escape(version_code)})</code> · <b>Android:</b> <code>10-17</code>",
+            f"🔑 <b>All Green:</b> <code>{html.escape(profiles_note)}</code>",
+        ]
+        if len(note_lines) == 1:
+            body.append(f"📦 <b>Highlights:</b> {note_lines[0][2:]}")
+        elif note_lines:
+            body.append("📦 <b>Highlights:</b>")
+            body.extend(note_lines)
+        if short_sha:
+            body.append(f"📄 <b>SHA-256:</b> <code>{html.escape(short_sha)}...</code> (<code>{html.escape(zip_name)}</code>)")
+        caption = _format_ruled_caption(f"🆕 <b>Nobi Integrity Fix {html.escape(version)}</b>", body, thanks_line)
+    elif kind == "kb_clean":
+        body = [
+            "🟢 <b>Status:</b> Active &amp; CRL Clean",
+            f"🔑 <b>Supported:</b> {html.escape(kb_supported)}",
+            "📲 <b>Sync:</b> WebUI → <code>Keybox</code> → <code>Sync Cloud Keybox Now</code>",
+            *note_lines,
+        ]
+        caption = _format_ruled_caption("🛡️ <b>CLOUD SHIELD VERIFIED CLEAN!</b>", body, thanks_line)
+    elif kind == "kb_revoked":
+        body = [
+            "🔴 <b>Status:</b> Shared Keybox Revoked · Rotation Queued",
+            "🔒 <b>Custom XML:</b> Local custom <code>.xml</code> users unaffected",
+            "⏳ <b>Action:</b> Enable <code>Custom Local Keybox Mode</code> or wait for rotation",
+            *note_lines,
+        ]
+        caption = _format_ruled_caption(
+            "⚠️ <b>KEYBOX FLAGGED IN GOOGLE CRL!</b>",
+            body,
+            "🛡️ <b>Stay tuned — fresh keybox rotation incoming!</b>",
         )
     else:
-        title = f"Nobi_Integrity_Fix {version}" if kind == "release" else cfg["headline"]
-
-        lines = [
-            f"<b>{html.escape(title)}</b>  <code>{html.escape(version)} ({html.escape(version_code)})</code>",
-            "",
+        body = [
+            f"🟢 <b>Targets:</b> <code>{html.escape(profiles_note)}</code>",
+            f"🔑 <b>Tiers:</b> {html.escape(kb_supported)}",
+            "📲 <b>Path:</b> WebUI → <code>Profiles</code> → <code>Scan Online Canary List</code>",
+            *note_lines,
         ]
-
-        quote_items = [f"• {md_inline_to_tg_html(b)}" for b in bullets] if bullets else []
-        if not quote_items:
-            defaults = {
-                "release": "Hardware attestation release published.",
-                "kb_clean": "Fresh ECDSA keybox pushed to Cloud Shield — open WebUI → <b>Keybox</b> → <b>Sync Cloud Keybox Now</b>.",
-                "kb_revoked": "Shared keybox flagged in Google CRL — Cloud Shield rotation queued; local custom <code>.xml</code> users unaffected.",
-                "advisory": f"Scan Online Canary List and switch to <b>{html.escape(profiles_note)}</b> for ALL GREEN.",
-            }
-            quote_items = [f"• {defaults[kind]}"]
-
-        lines.append(f"<blockquote><b>{html.escape(cfg['quote_title'])}</b>\n" + "\n".join(quote_items) + "</blockquote>")
-        lines.append("")
-
-        if kind == "release":
-            meta = f"<b>Profile:</b> <code>{html.escape(profiles_note)}</code> · <b>Android:</b> <code>10-17</code>"
-            if short_sha:
-                meta += f"\n<b>SHA-256:</b> <code>{html.escape(short_sha)}...</code> (<code>{html.escape(zip_name)}</code>)"
-        elif kind == "kb_clean":
-            meta = "Open WebUI → <code>Keybox</code> → <code>Sync Cloud Keybox Now</code> → <code>Verify Play Integrity</code>"
-        elif kind == "kb_revoked":
-            meta = "Wait for recovery notice or enable <code>Custom Local Keybox Mode</code>."
-        else:
-            meta = f"WebUI → <code>Profiles</code> → <code>Scan Online Canary List</code> → <code>{html.escape(profiles_note)}</code>"
-
-        lines.append(meta)
-        caption = "\n".join(lines)
+        caption = _format_ruled_caption("🎯 <b>PROFILE ADVISORY · ALL GREEN!</b>", body, thanks_line)
 
     if len(caption) > 1000:
         caption = caption[:997] + "..."
