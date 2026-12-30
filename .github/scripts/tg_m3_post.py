@@ -22,6 +22,41 @@ from PIL import Image, ImageDraw, ImageFont
 REPO_URL = "https://github.com/NavajyotiBayan/Nobi_Integrity_Fix"
 DEFAULT_CHAT_ID = "@Nobi_Integrity_Fix"
 
+_EMERALD_THEME = {
+    "dark": {
+        "bg": (15, 21, 18),
+        "glow": (128, 218, 157, 34),
+        "card": (22, 31, 26),
+        "tile": (29, 42, 35),
+        "chip_bg": (28, 52, 39),
+        "chip_fg": (196, 238, 208),
+        "border": (47, 71, 57),
+        "primary": (128, 218, 157),
+        "pill_bg": (15, 82, 35),
+        "pill_fg": (196, 238, 208),
+        "status_bg": (15, 82, 35),
+        "status_fg": (196, 238, 208),
+        "text": (230, 240, 234),
+        "sub": (156, 181, 165),
+    },
+    "light": {
+        "bg": (236, 246, 239),
+        "glow": (20, 108, 46, 22),
+        "card": (255, 255, 255),
+        "tile": (241, 249, 243),
+        "chip_bg": (226, 243, 231),
+        "chip_fg": (13, 83, 35),
+        "border": (189, 218, 198),
+        "primary": (20, 108, 46),
+        "pill_bg": (196, 238, 208),
+        "pill_fg": (7, 39, 17),
+        "status_bg": (196, 238, 208),
+        "status_fg": (7, 39, 17),
+        "text": (17, 28, 21),
+        "sub": (70, 92, 78),
+    },
+}
+
 CARD_PRESETS = {
     "release": {
         "pill": "NEW RELEASE",
@@ -60,6 +95,16 @@ CARD_PRESETS = {
             "sub": (68, 71, 78),
         },
     },
+    "kb_live": {
+        "pill": "KEYBOX LIVE",
+        "headline": "STRONG KEYBOX IS LIVE!",
+        "subtitle": "Status: Active & Available · Verified Clean in CRL",
+        "tiers": [("BASIC", True), ("DEVICE", True), ("STRONG", True)],
+        "footer_left": "CLOUD SHIELD PROVISIONING",
+        "footer_right": "SYNC IN WEBUI OR ACTION",
+        "quote_title": "Keybox Provisioning",
+        **_EMERALD_THEME,
+    },
     "kb_clean": {
         "pill": "CLOUD SHIELD CLEAN",
         "headline": "Keybox Restored",
@@ -68,34 +113,7 @@ CARD_PRESETS = {
         "footer_left": "CLOUD SHIELD WATCHDOG",
         "footer_right": "SYNC IN WEBUI OR ACTION",
         "quote_title": "Cloud Shield Verified Clean",
-        "dark": {
-            "bg": (15, 21, 18),
-            "glow": (128, 218, 157, 34),
-            "card": (22, 31, 26),
-            "tile": (29, 42, 35),
-            "border": (47, 71, 57),
-            "primary": (128, 218, 157),
-            "pill_bg": (15, 82, 35),
-            "pill_fg": (196, 238, 208),
-            "status_bg": (15, 82, 35),
-            "status_fg": (196, 238, 208),
-            "text": (230, 240, 234),
-            "sub": (156, 181, 165),
-        },
-        "light": {
-            "bg": (236, 246, 239),
-            "glow": (20, 108, 46, 22),
-            "card": (255, 255, 255),
-            "tile": (241, 249, 243),
-            "border": (189, 218, 198),
-            "primary": (20, 108, 46),
-            "pill_bg": (196, 238, 208),
-            "pill_fg": (7, 39, 17),
-            "status_bg": (196, 238, 208),
-            "status_fg": (7, 39, 17),
-            "text": (17, 28, 21),
-            "sub": (70, 92, 78),
-        },
+        **_EMERALD_THEME,
     },
     "kb_revoked": {
         "pill": "CRL REVOKED ALERT",
@@ -281,7 +299,49 @@ def draw_tier_badge(
         draw.line([(ix - 10, iy + 10), (ix + 10, iy - 10)], fill=fg, width=7)
 
 
-def render_card(kind: str, theme: str, version: str, version_code: str, out_path: Path) -> Path:
+def format_validity_badge(validity: str) -> str:
+    """Turn a free-form validity string (e.g. '13 Days Remaining') into a short M3 badge."""
+    raw = validity.strip()
+    m = re.search(r"(\d+)\s*(?:day|days|d\b)", raw, re.I)
+    if m:
+        return f"{m.group(1)}D VALIDITY"
+    if "today" in raw.lower():
+        return "EXPIRES TODAY"
+    return "ACTIVE KEYBOX"
+
+
+def fit_text_font(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    max_width: int,
+    min_size: int = 32,
+) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """Shrink TrueType font size proportionally if text exceeds max_width."""
+    path = getattr(font, "path", None)
+    size = getattr(font, "size", None)
+    if not path or not isinstance(size, (int, float)):
+        return font
+    cur = font
+    cur_size = int(size)
+    while cur_size > min_size:
+        bb = draw.textbbox((0, 0), text, font=cur)
+        if (bb[2] - bb[0]) <= max_width:
+            return cur
+        cur_size -= 4
+        cur = ImageFont.truetype(path, cur_size)
+    return cur
+
+
+def render_card(
+    kind: str,
+    theme: str,
+    version: str,
+    version_code: str,
+    out_path: Path,
+    validity: str = "",
+    kb_status: str = "",
+) -> Path:
     """Render 2x-supersampled Material 3 broadcast banner card and save as 1280x680 PNG."""
     cfg = CARD_PRESETS[kind]
     pal = cfg[theme]
@@ -310,14 +370,21 @@ def render_card(kind: str, theme: str, version: str, version_code: str, out_path
     draw.rounded_rectangle((184, 184, 360, 360), radius=52, fill=pal["pill_bg"])
     draw_shield_glyph(draw, 272, 272, pal["pill_fg"], pal["pill_bg"])
 
-    # Top-right pills (Status pill + Version pill)
+    # Top-right pills (Status pill + Version/Validity chip)
     def measure_pill(text: str) -> int:
         bb = draw.textbbox((0, 0), text, font=fonts["pill"])
         return (bb[2] - bb[0]) + 88
 
     status_txt = cfg["pill"]
     status_w = measure_pill(status_txt)
-    ver_txt = f"{version} ({version_code})"
+    if kind == "kb_live":
+        ver_txt = format_validity_badge(validity)
+        chip_bg = pal.get("chip_bg", pal["pill_bg"])
+        chip_fg = pal.get("chip_fg", pal["pill_fg"])
+    else:
+        ver_txt = f"{version} ({version_code})"
+        chip_bg = pal["pill_bg"]
+        chip_fg = pal["pill_fg"]
     ver_w = measure_pill(ver_txt)
 
     sx2 = w - 184
@@ -327,16 +394,20 @@ def render_card(kind: str, theme: str, version: str, version_code: str, out_path
     py1, py2 = 192, 284
     py_mid = (py1 + py2) // 2
 
-    draw.rounded_rectangle((vx1, py1, vx2, py2), radius=46, fill=pal["pill_bg"])
-    draw.text((vx1 + ver_w // 2, py_mid), ver_txt, font=fonts["pill"], fill=pal["pill_fg"], anchor="mm")
+    draw.rounded_rectangle((vx1, py1, vx2, py2), radius=46, fill=chip_bg)
+    draw.text((vx1 + ver_w // 2, py_mid), ver_txt, font=fonts["pill"], fill=chip_fg, anchor="mm")
 
     draw.rounded_rectangle((sx1, py1, sx2, py2), radius=46, fill=pal["status_bg"])
     draw.text((sx1 + status_w // 2, py_mid), status_txt, font=fonts["pill"], fill=pal["status_fg"], anchor="mm")
 
-    # Headline & Subtitle
+    # Headline & Subtitle (auto-fit width for Linux fallback fonts)
     title = f"{cfg['headline']} {version}" if kind == "release" else cfg["headline"]
-    draw.text((184, 440), title, font=fonts["title"], fill=pal["text"])
-    draw.text((184, 586), cfg["subtitle"], font=fonts["sub"], fill=pal["sub"])
+    subtitle = f"Status: {kb_status} · Verified Clean in CRL" if (kind == "kb_live" and kb_status) else cfg["subtitle"]
+    max_text_w = w - 368
+    title_font = fit_text_font(draw, title, fonts["title"], max_text_w)
+    sub_font = fit_text_font(draw, subtitle, fonts["sub"], max_text_w, min_size=28)
+    draw.text((184, 440), title, font=title_font, fill=pal["text"])
+    draw.text((184, 586), subtitle, font=sub_font, fill=pal["sub"])
 
     # Three M3 Tonal Tier Cards
     tier_y1, tier_y2 = 748, 944
@@ -419,42 +490,64 @@ def build_caption_and_keyboard(
     zip_name: str,
     short_sha: str,
     profiles_note: str,
+    kb_status: str = "Active & Available",
+    kb_supported: str = "BASIC · DEVICE · 🟢 STRONG",
+    kb_validity: str = "Active (Cloud Shield)",
+    kb_thanks: str = "Thank you all for your continued support!",
 ) -> tuple[str, dict]:
     """Build Telegram HTML caption (<= 1024 chars) and inline keyboard markup."""
     cfg = CARD_PRESETS[kind]
-    title = f"Nobi_Integrity_Fix {version}" if kind == "release" else cfg["headline"]
 
-    lines = [
-        f"<b>{html.escape(title)}</b>  <code>{html.escape(version)} ({html.escape(version_code)})</code>",
-        "",
-    ]
-
-    quote_items = [f"• {md_inline_to_tg_html(b)}" for b in bullets] if bullets else []
-    if not quote_items:
-        defaults = {
-            "release": "Hardware attestation release published.",
-            "kb_clean": "Fresh ECDSA keybox pushed to Cloud Shield — open WebUI → <b>Keybox</b> → <b>Sync Cloud Keybox Now</b>.",
-            "kb_revoked": "Shared keybox flagged in Google CRL — Cloud Shield rotation queued; local custom <code>.xml</code> users unaffected.",
-            "advisory": f"Scan Online Canary List and switch to <b>{html.escape(profiles_note)}</b> for ALL GREEN.",
-        }
-        quote_items = [f"• {defaults[kind]}"]
-
-    lines.append(f"<blockquote><b>{html.escape(cfg['quote_title'])}</b>\n" + "\n".join(quote_items) + "</blockquote>")
-    lines.append("")
-
-    if kind == "release":
-        meta = f"<b>Profile:</b> <code>{html.escape(profiles_note)}</code> · <b>Android:</b> <code>10-17</code>"
-        if short_sha:
-            meta += f"\n<b>SHA-256:</b> <code>{html.escape(short_sha)}...</code> (<code>{html.escape(zip_name)}</code>)"
-    elif kind == "kb_clean":
-        meta = "Open WebUI → <code>Keybox</code> → <code>Sync Cloud Keybox Now</code> → <code>Verify Play Integrity</code>"
-    elif kind == "kb_revoked":
-        meta = "Wait for recovery notice or enable <code>Custom Local Keybox Mode</code>."
+    if kind == "kb_live":
+        caption = "\n".join(
+            [
+                "🚀 <b>STRONG KEYBOX IS LIVE!</b>",
+                "",
+                f"🟢 <b>Status:</b> {html.escape(kb_status)}",
+                f"🔑 <b>Supported:</b> {html.escape(kb_supported)}",
+                "",
+                f"⏳ <b>Validity:</b> {html.escape(kb_validity)}",
+                "",
+                "━━━━━━━━━━━━━━━━━━",
+                f"❤️ <b>{html.escape(kb_thanks)}</b>",
+                "━━━━━━━━━━━━━━━━━━",
+            ]
+        )
     else:
-        meta = f"WebUI → <code>Profiles</code> → <code>Scan Online Canary List</code> → <code>{html.escape(profiles_note)}</code>"
+        title = f"Nobi_Integrity_Fix {version}" if kind == "release" else cfg["headline"]
 
-    lines.append(meta)
-    caption = "\n".join(lines)
+        lines = [
+            f"<b>{html.escape(title)}</b>  <code>{html.escape(version)} ({html.escape(version_code)})</code>",
+            "",
+        ]
+
+        quote_items = [f"• {md_inline_to_tg_html(b)}" for b in bullets] if bullets else []
+        if not quote_items:
+            defaults = {
+                "release": "Hardware attestation release published.",
+                "kb_clean": "Fresh ECDSA keybox pushed to Cloud Shield — open WebUI → <b>Keybox</b> → <b>Sync Cloud Keybox Now</b>.",
+                "kb_revoked": "Shared keybox flagged in Google CRL — Cloud Shield rotation queued; local custom <code>.xml</code> users unaffected.",
+                "advisory": f"Scan Online Canary List and switch to <b>{html.escape(profiles_note)}</b> for ALL GREEN.",
+            }
+            quote_items = [f"• {defaults[kind]}"]
+
+        lines.append(f"<blockquote><b>{html.escape(cfg['quote_title'])}</b>\n" + "\n".join(quote_items) + "</blockquote>")
+        lines.append("")
+
+        if kind == "release":
+            meta = f"<b>Profile:</b> <code>{html.escape(profiles_note)}</code> · <b>Android:</b> <code>10-17</code>"
+            if short_sha:
+                meta += f"\n<b>SHA-256:</b> <code>{html.escape(short_sha)}...</code> (<code>{html.escape(zip_name)}</code>)"
+        elif kind == "kb_clean":
+            meta = "Open WebUI → <code>Keybox</code> → <code>Sync Cloud Keybox Now</code> → <code>Verify Play Integrity</code>"
+        elif kind == "kb_revoked":
+            meta = "Wait for recovery notice or enable <code>Custom Local Keybox Mode</code>."
+        else:
+            meta = f"WebUI → <code>Profiles</code> → <code>Scan Online Canary List</code> → <code>{html.escape(profiles_note)}</code>"
+
+        lines.append(meta)
+        caption = "\n".join(lines)
+
     if len(caption) > 1000:
         caption = caption[:997] + "..."
 
@@ -528,6 +621,10 @@ def main() -> None:
     parser.add_argument("--version-code", default="", help="Override versionCode")
     parser.add_argument("--note", action="append", default=[], help="Custom bullet line (repeatable)")
     parser.add_argument("--profiles", default="Google Pixel Tablet / Google Pixel 11 series")
+    parser.add_argument("--status", default="Active & Available", help="Status label for kb_live card")
+    parser.add_argument("--supported", default="BASIC · DEVICE · 🟢 STRONG", help="Supported tiers label for kb_live card")
+    parser.add_argument("--validity", default="Active (Cloud Shield)", help="Validity text for kb_live card")
+    parser.add_argument("--thanks", default="Thank you all for your continued support!", help="Closing line for kb_live card")
     parser.add_argument("--out", default="", help="Optional PNG output path")
     parser.add_argument("--render-only", action="store_true", help="Render PNG & print JSON preview without posting")
     args = parser.parse_args()
@@ -542,9 +639,29 @@ def main() -> None:
         bullets = extract_changelog_bullets(repo_root, version)
 
     out_path = Path(args.out) if args.out else repo_root / "out" / f"tg-card-{args.kind}-{args.theme}.png"
-    render_card(args.kind, args.theme, version, version_code, out_path)
+    render_card(
+        args.kind,
+        args.theme,
+        version,
+        version_code,
+        out_path,
+        validity=args.validity,
+        kb_status=args.status,
+    )
     zip_name, short_sha = zip_sha256_prefix(repo_root, version)
-    caption, kb = build_caption_and_keyboard(args.kind, version, version_code, bullets, zip_name, short_sha, args.profiles)
+    caption, kb = build_caption_and_keyboard(
+        args.kind,
+        version,
+        version_code,
+        bullets,
+        zip_name,
+        short_sha,
+        args.profiles,
+        kb_status=args.status,
+        kb_supported=args.supported,
+        kb_validity=args.validity,
+        kb_thanks=args.thanks,
+    )
 
     if args.render_only:
         print(f"Rendered: {out_path} ({out_path.stat().st_size} bytes)")

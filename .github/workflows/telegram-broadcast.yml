@@ -7,8 +7,9 @@ on:
         description: Broadcast card type
         type: choice
         required: true
-        default: kb_clean
+        default: kb_live
         options:
+          - kb_live
           - kb_clean
           - kb_revoked
           - advisory
@@ -21,6 +22,21 @@ on:
         options:
           - dark
           - light
+      validity:
+        description: Validity label for kb_live (auto-filled by NobiKB, e.g. 13 Days Remaining)
+        type: string
+        required: false
+        default: ""
+      supported:
+        description: Supported tiers label for kb_live card
+        type: string
+        required: false
+        default: "BASIC · DEVICE · 🟢 STRONG"
+      status:
+        description: Status label for kb_live card
+        type: string
+        required: false
+        default: "Active & Available"
       note:
         description: Custom announcement bullet (leave empty for preset message)
         type: string
@@ -53,8 +69,12 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           TG_CHAT_VAR: ${{ vars.TG_CHAT_ID }}
-          IN_KIND: ${{ github.event.inputs.kind || github.event.client_payload.kind || 'kb_clean' }}
+          IN_KIND: ${{ github.event.inputs.kind || github.event.client_payload.kind || 'kb_live' }}
           IN_THEME: ${{ github.event.inputs.theme || github.event.client_payload.theme || 'dark' }}
+          IN_VALIDITY: ${{ github.event.inputs.validity || github.event.client_payload.validity || '' }}
+          IN_SUPPORTED: ${{ github.event.inputs.supported || github.event.client_payload.supported || '' }}
+          IN_STATUS: ${{ github.event.inputs.status || github.event.client_payload.status || '' }}
+          IN_THANKS: ${{ github.event.client_payload.thanks || '' }}
           IN_NOTE: ${{ github.event.inputs.note || github.event.client_payload.note || '' }}
           IN_PROFILES: ${{ github.event.inputs.profiles || github.event.client_payload.profiles || 'Google Pixel Tablet / Google Pixel 11 series' }}
           IN_VER: ${{ github.event.client_payload.version || '' }}
@@ -73,11 +93,17 @@ jobs:
               "--theme", os.environ["IN_THEME"],
               "--profiles", os.environ["IN_PROFILES"],
           ]
-          if os.environ.get("IN_NOTE", "").strip():
-              cmd += ["--note", os.environ["IN_NOTE"]]
-          if os.environ.get("IN_VER", "").strip():
-              cmd += ["--version", os.environ["IN_VER"]]
-          if os.environ.get("IN_CODE", "").strip():
-              cmd += ["--version-code", os.environ["IN_CODE"]]
+          for flag, key in (
+              ("--validity", "IN_VALIDITY"),
+              ("--supported", "IN_SUPPORTED"),
+              ("--status", "IN_STATUS"),
+              ("--thanks", "IN_THANKS"),
+              ("--note", "IN_NOTE"),
+              ("--version", "IN_VER"),
+              ("--version-code", "IN_CODE"),
+          ):
+              val = os.environ.get(key, "").strip()
+              if val:
+                  cmd += [flag, val]
           raise SystemExit(subprocess.call(cmd))
           PY
