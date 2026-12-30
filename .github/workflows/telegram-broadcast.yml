@@ -30,7 +30,7 @@ on:
         description: Recommended PIF profiles text
         type: string
         required: false
-        default: "Google Pixel Tablet / Google Pixel 11 Pro"
+        default: "Google Pixel Tablet / Google Pixel 11 series"
   repository_dispatch:
     types:
       - telegram-broadcast
@@ -56,7 +56,7 @@ jobs:
           IN_KIND: ${{ github.event.inputs.kind || github.event.client_payload.kind || 'kb_clean' }}
           IN_THEME: ${{ github.event.inputs.theme || github.event.client_payload.theme || 'dark' }}
           IN_NOTE: ${{ github.event.inputs.note || github.event.client_payload.note || '' }}
-          IN_PROFILES: ${{ github.event.inputs.profiles || github.event.client_payload.profiles || 'Google Pixel Tablet / Google Pixel 11 Pro' }}
+          IN_PROFILES: ${{ github.event.inputs.profiles || github.event.client_payload.profiles || 'Google Pixel Tablet / Google Pixel 11 series' }}
           IN_VER: ${{ github.event.client_payload.version || '' }}
           IN_CODE: ${{ github.event.client_payload.version_code || '' }}
         run: |

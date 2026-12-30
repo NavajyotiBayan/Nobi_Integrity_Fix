@@ -527,7 +527,7 @@ def main() -> None:
     parser.add_argument("--version", default="", help="Override version (defaults to module/module.prop)")
     parser.add_argument("--version-code", default="", help="Override versionCode")
     parser.add_argument("--note", action="append", default=[], help="Custom bullet line (repeatable)")
-    parser.add_argument("--profiles", default="Google Pixel Tablet / Google Pixel 11 Pro")
+    parser.add_argument("--profiles", default="Google Pixel Tablet / Google Pixel 11 series")
     parser.add_argument("--out", default="", help="Optional PNG output path")
     parser.add_argument("--render-only", action="store_true", help="Render PNG & print JSON preview without posting")
     args = parser.parse_args()

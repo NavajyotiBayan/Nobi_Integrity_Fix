@@ -10,7 +10,7 @@
   <link rel="stylesheet" type="text/css" href="/internal/insets.css">
   <style>
     /* ==========================================================================
-       Nobi Integrity Fix — Vector-Style Material Design 3 WebUI (v1.0.5)
+       Nobi Integrity Fix — Vector-Style Material Design 3 WebUI (v1.0.6)
        KernelSU Monet (/internal/colors.css) + Edge-to-Edge (/internal/insets.css)
        ========================================================================== */
     :root {
@@ -537,8 +537,8 @@
     .doc-issue-txt { font-size: 12px; font-weight: 600; line-height: 1.3; }
     .doc-fix-btn { flex-shrink: 0; }
 
-    /* Quick Strip (M3 Assist Chips) */
-    .quick-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    /* Quick Strip (M3 Assist Chips · 2x2 Grid) */
+    .quick-strip { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .quick-btn {
       min-height: 36px;
       padding: 6px 8px;
@@ -554,6 +554,16 @@
       justify-content: center;
       gap: 6px;
       transition: transform 0.08s ease-out, opacity 0.08s ease;
+    }
+    .quick-btn.tg-quick {
+      background: color-mix(in srgb, #29b6f6 13%, var(--nobi-surface-high));
+      border-color: color-mix(in srgb, #29b6f6 38%, transparent);
+      color: #29b6f6;
+    }
+    [data-theme="light"] .quick-btn.tg-quick {
+      background: color-mix(in srgb, #0288d1 10%, var(--nobi-surface-high));
+      border-color: color-mix(in srgb, #0288d1 32%, transparent);
+      color: #0277bd;
     }
     .quick-btn:active, .quick-btn.pressed { transform: scale(0.96); }
 
@@ -1064,7 +1074,7 @@
       <div class="brand-col">
         <div class="brand-title">
           <span>Nobi Integrity</span>
-          <span class="pill primary" id="appVersion">v1.0.5</span>
+          <span class="pill primary" id="appVersion">v1.0.6</span>
         </div>
         <div class="brand-sub" id="deviceSubtitle">Loading system telemetry...</div>
       </div>
@@ -1116,11 +1126,15 @@
         </div>
       </section>
 
-      <!-- Quick 3-Action Strip -->
+      <!-- Quick 4-Action Strip (2x2) -->
       <div class="quick-strip">
         <button type="button" class="quick-btn rpl-host" id="actSyncKeybox">Sync Keybox</button>
         <button type="button" class="quick-btn rpl-host" id="actQuickCrl">Check CRL</button>
         <button type="button" class="quick-btn rpl-host" id="actCollectLogs">Export Logs</button>
+        <button type="button" class="quick-btn tg-quick rpl-host" id="actJoinTelegram">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+          <span>Join Telegram</span>
+        </button>
       </div>
 
       <!-- Live Pipeline Health (Doctor) -->
@@ -1597,7 +1611,7 @@
       <div class="card">
         <div class="card-head" style="margin-bottom:6px;">
           <div>
-            <h3 class="card-title">Nobi Integrity Fix · v1.0.5</h3>
+            <h3 class="card-title">Nobi Integrity Fix · v1.0.6</h3>
             <p class="card-sub">Maintained by NavajyotiBayan · GPL-3.0</p>
           </div>
           <span class="pill ok">Open Source</span>

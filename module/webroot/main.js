@@ -1,5 +1,5 @@
 /**
- * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.5)
+ * Nobi Integrity Fix - WebUI Controller (Vector Material Design 3 · v1.0.6)
  * KernelSU Wallpaper Monet (/internal/colors.css), Edge-to-Edge Insets & Offline-First Controls
  */
 
@@ -142,6 +142,7 @@
     actSyncKeybox: $("actSyncKeybox"),
     actQuickCrl: $("actQuickCrl"),
     actCollectLogs: $("actCollectLogs"),
+    actJoinTelegram: $("actJoinTelegram"),
 
     badgeDoctorSummary: $("badgeDoctorSummary"),
     cardPipelineHealth: $("cardPipelineHealth"),
@@ -1731,6 +1732,28 @@
   }
   if (dom.actCollectLogs) dom.actCollectLogs.addEventListener("click", function () { exportLogs(dom.actCollectLogs); });
   if (dom.btnEngineLogs) dom.btnEngineLogs.addEventListener("click", function () { exportLogs(dom.btnEngineLogs); });
+  if (dom.actJoinTelegram) {
+    dom.actJoinTelegram.addEventListener("click", function () {
+      var tgUrl = "https://t.me/Nobi_Integrity_Fix";
+      runAction(dom.actJoinTelegram, "Opening...", function () {
+        if (typeof ksu === "undefined" || !ksu.exec) {
+          try { window.open(tgUrl, "_blank", "noopener,noreferrer"); } catch (e) {}
+          showToast("Opening @Nobi_Integrity_Fix");
+          return;
+        }
+        var cmd = 'am start --user 0 -a android.intent.action.VIEW -d "' + tgUrl + '" >/dev/null 2>&1 || am start -a android.intent.action.VIEW -d "' + tgUrl + '" >/dev/null 2>&1';
+        return ksuExec(cmd, 15000).then(function (r) {
+          if (r.errno === 0) {
+            showToast("Opening @Nobi_Integrity_Fix");
+            logToTerminal("Opened Telegram channel: " + tgUrl, "ok");
+          } else {
+            try { window.open(tgUrl, "_blank", "noopener,noreferrer"); } catch (e) {}
+            showToast("Open @Nobi_Integrity_Fix in Telegram", "warn");
+          }
+        });
+      });
+    });
+  }
 
   function loadBackupsList(force) {
     if (!dom.selBackupArchive) return;
@@ -2281,7 +2304,7 @@
     applyAppearance(state.theme, state.palette);
     setBootSkeleton(true);
     var stopSkel = function () { setBootSkeleton(false); };
-    logToTerminal("Nobi Integrity Fix v1.0.5 initialized.", "ok");
+    logToTerminal("Nobi Integrity Fix v1.0.6 initialized.", "ok");
 
     if (typeof ksu !== "undefined" && ksu.exec) {
       refreshAll().then(stopSkel, stopSkel);
