@@ -169,6 +169,35 @@ CARD_PRESETS = {
             }
         ),
     },
+    "prerelease": {
+        "pill": "PRE-RELEASE",
+        "headline": "Nobi Integrity Fix",
+        "subtitle": "Test Build · All Zygisk Variants · Any Pixel Profile",
+        "tiers": [("BASIC", True), ("DEVICE", True), ("STRONG", True)],
+        "tier_sub": "TEST TARGET",
+        "footer_left": "@NavajyotiBayan · DEV PRE-RELEASE",
+        "footer_right": "TEST & REPORT",
+        **_sapphire_tinted(
+            {
+                "dark": {
+                    "metric_bg": (122, 82, 11),
+                    "metric_fg": (255, 236, 194),
+                    "pill_bg": (102, 67, 8),
+                    "pill_fg": (255, 227, 168),
+                    "badge_bg": (82, 53, 6),
+                    "accent": (255, 208, 115),
+                },
+                "light": {
+                    "metric_bg": (252, 228, 173),
+                    "metric_fg": (74, 46, 0),
+                    "pill_bg": (250, 232, 190),
+                    "pill_fg": (74, 46, 0),
+                    "badge_bg": (237, 208, 140),
+                    "accent": (140, 90, 0),
+                },
+            }
+        ),
+    },
 }
 
 
@@ -311,12 +340,32 @@ def format_validity_hero(validity: str) -> str:
     return "LIVE"
 
 
-def metric_panel_copy(kind: str, version: str, validity: str) -> tuple[str, str, str]:
+def _prerelease_stage_badge(release_tag: str, version: str) -> str:
+    """Return ALPHA, RC, or BETA for the right Bento tile based on the tag/version."""
+    low = (release_tag or version).lower()
+    if "-alpha" in low:
+        return "ALPHA"
+    if "-rc" in low:
+        return "RC"
+    return "BETA"
+
+
+def metric_panel_copy(
+    kind: str,
+    version: str,
+    validity: str,
+    version_code: str = "",
+    release_tag: str = "",
+) -> tuple[str, str, str]:
     """Return (top_eyebrow, big_metric, footer_badge) for the right Bento metric tile."""
     if kind == "kb_live":
         return ("VALIDITY", format_validity_hero(validity), "CRL CLEAN")
     if kind == "release":
         return ("STABLE ZIP", version, "PIXEL TABLET / 11")
+    if kind == "prerelease":
+        badge = _prerelease_stage_badge(release_tag, version)
+        foot = f"{version} · #{version_code}" if version_code else version
+        return ("PRE-RELEASE", badge, foot)
     if kind == "kb_clean":
         return ("CLOUD SHIELD", "CLEAN", "CRL VERIFIED")
     if kind == "kb_revoked":
@@ -355,6 +404,7 @@ def render_card(
     out_path: Path,
     validity: str = "",
     kb_status: str = "",
+    release_tag: str = "",
 ) -> Path:
     """Render 2x-supersampled Monet Expressive Bento card and save as 1280x680 PNG."""
     cfg = CARD_PRESETS[kind]
@@ -379,7 +429,7 @@ def render_card(
     draw.rounded_rectangle((380, 224, 380 + pill_w, 312), radius=44, fill=pal["pill_bg"])
     draw.text((380 + pill_w // 2, 268), pill_txt, font=fonts["pill"], fill=pal["pill_fg"], anchor="mm")
 
-    title = f"{cfg['headline']} {version}" if kind == "release" else cfg["headline"]
+    title = f"{cfg['headline']} {version}" if kind in ("release", "prerelease") else cfg["headline"]
     subtitle = f"Status: {kb_status} · Verified Clean in CRL" if (kind == "kb_live" and kb_status) else cfg["subtitle"]
     foot_line = f"{cfg['footer_left']} · {cfg['footer_right']}"
 
@@ -395,7 +445,7 @@ def render_card(
     # Top-Right Hero Metric Bento Tile (676 x 736)
     draw.rounded_rectangle((1760, 124, w - 124, 860), radius=64, fill=pal["metric_bg"])
     mcx = (1760 + (w - 124)) // 2
-    m_top, m_big, m_foot = metric_panel_copy(kind, version, validity)
+    m_top, m_big, m_foot = metric_panel_copy(kind, version, validity, version_code=version_code, release_tag=release_tag)
 
     draw.text((mcx, 252), m_top, font=fonts["metric_top"], fill=pal["metric_fg"], anchor="mm")
     big_font = fit_text_font(draw, m_big, fonts["metric_big"], 580, min_size=64)
@@ -568,6 +618,30 @@ def build_caption_and_keyboard(
             if note_lines:
                 body.extend(["", *note_lines])
             return _format_ruled_caption("🚀 <b>STRONG KEYBOX IS LIVE!</b>", body, thanks_line)
+        if kind == "prerelease":
+            rel_lines = [f"• {md_inline_to_tg_html(b)}" for b in cur_bullets[:3]]
+            if not rel_lines:
+                rel_lines = [
+                    "• Flash over stable &amp; verify all 3 Play Integrity checks",
+                    "• Test WebUI, Doctor, CRL check &amp; Log Export redaction",
+                ]
+            body = [
+                f"🟡 <b>Channel:</b> Dev / Beta Test Build · <code>{html.escape(version_code)}</code>",
+                "✅ <b>Scope:</b> Android 10–17 · KSU / APatch / Magisk",
+                "",
+                "📦 <b>What to Test</b>",
+                *rel_lines,
+                "",
+                "⚠️ <i>Pre-release — not pushed to stable OTA (update.json)</i>",
+            ]
+            if short_sha:
+                body.append(f"📄 <b>SHA-256:</b> <code>{html.escape(short_sha)}...</code>")
+            return _format_ruled_caption(
+                f"🧪 <b>Nobi Integrity Fix {html.escape(tag)} (Pre-Release)</b>",
+                body,
+                "❤️ <b>Testers — thank you for reporting feedback!</b>",
+                rule="━━━━━━━━━━━━━━",
+            )
         if kind == "release":
             short_profiles = _compact_profiles_label(profiles_note)
             rel_lines = [f"• {html.escape(b)}" for b in _compact_release_bullets(cur_bullets, profiles_note)]
@@ -625,6 +699,22 @@ def build_caption_and_keyboard(
 
     enc_tag = urllib.parse.quote(tag, safe="")
     enc_zip = urllib.parse.quote(zip_name, safe="")
+    if kind == "prerelease":
+        dl_url = f"{REPO_URL}/releases/download/{enc_tag}/{enc_zip}"
+        cl_url = f"{REPO_URL}/releases/tag/{enc_tag}"
+        kb = {
+            "inline_keyboard": [
+                [
+                    {"text": "Download Beta ZIP", "url": dl_url},
+                    {"text": "Changelog", "url": cl_url},
+                ],
+                [
+                    {"text": "Report Bug", "url": f"{REPO_URL}/issues/new?template=bug_report.yml"},
+                    {"text": "GitHub (dev)", "url": f"{REPO_URL}/tree/dev"},
+                ],
+            ]
+        }
+        return caption, kb
     dl_url = f"{REPO_URL}/releases/download/{enc_tag}/{enc_zip}" if kind == "release" else f"{REPO_URL}/releases/latest"
     cl_url = f"{REPO_URL}/releases/tag/{enc_tag}" if kind == "release" else f"{REPO_URL}/blob/main/changelog.md"
     kb = {
@@ -718,7 +808,7 @@ def main() -> None:
     version_code = args.version_code.strip() or prop_code
 
     bullets = [n.strip() for n in args.note if n.strip()]
-    if not bullets and args.kind == "release":
+    if not bullets and args.kind in ("release", "prerelease"):
         bullets = extract_changelog_bullets(repo_root, version)
 
     out_path = Path(args.out) if args.out else repo_root / "out" / f"tg-card-{args.kind}-{args.theme}.png"
@@ -730,6 +820,7 @@ def main() -> None:
         out_path,
         validity=args.validity,
         kb_status=args.status,
+        release_tag=args.release_tag,
     )
     zip_name, short_sha = zip_sha256_prefix(repo_root, version)
     caption, kb = build_caption_and_keyboard(

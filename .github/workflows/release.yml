@@ -5,6 +5,12 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Publish as GitHub Pre-Release with Amber Beta Telegram card
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -41,6 +47,8 @@ jobs:
 
       - name: Extract release notes from changelog
         id: notes
+        env:
+          INPUT_PRERELEASE: ${{ github.event.inputs.prerelease || 'false' }}
         run: |
           python3 - <<'PY'
           import os, re
@@ -52,16 +60,35 @@ jobs:
           ver = m.group(1).strip()
           ref = os.environ.get("GITHUB_REF", "")
           ref_name = os.environ.get("GITHUB_REF_NAME", "")
-          if ref.startswith("refs/tags/") and ref_name and ref_name != ver:
-              raise SystemExit(f"ERROR: tag {ref_name!r} does not match module.prop version {ver!r}")
+          is_pre = os.environ.get("INPUT_PRERELEASE", "false").lower() == "true"
+          if ref.startswith("refs/tags/") and ref_name:
+              pre_re = rf"^{re.escape(ver)}-(?:alpha|beta|rc)(?:\.[0-9]+)?$"
+              if ref_name == ver:
+                  is_pre = False
+              elif re.fullmatch(pre_re, ref_name):
+                  is_pre = True
+              else:
+                  raise SystemExit(
+                      f"ERROR: tag {ref_name!r} does not match module.prop version {ver!r} "
+                      f"(or {ver}-alpha/-beta/-rc)"
+                  )
           cl = Path("changelog.md").read_text(encoding="utf-8")
           sec = re.search(rf"^## {re.escape(ver)}(?:\s|$).*?(?=^## |\Z)", cl, re.M | re.S)
           body = sec.group(0).strip() if sec else f"Release {ver}"
+          if is_pre:
+              body = (
+                  "> **Pre-Release Build** — for testing before stable rollout. "
+                  "Does not trigger `main/update.json` OTA.\n\n" + body
+              )
           Path("release_notes.md").write_text(body + "\n", encoding="utf-8")
-          with open("release_env.txt", "w", encoding="utf-8") as f:
-              f.write(ver)
+          card_kind = "prerelease" if is_pre else "release"
+          rel_name = f"Nobi_Integrity_Fix {ref_name if ref.startswith('refs/tags/') else ver}" + (" (Pre-Release)" if is_pre else "")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version={ver}\n")
+              out.write(f"is_prerelease={'true' if is_pre else 'false'}\n")
+              out.write(f"card_kind={card_kind}\n")
+              out.write(f"release_name={rel_name}\n")
           PY
-          echo "version=$(cat release_env.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -69,11 +96,11 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || steps.notes.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: Nobi_Integrity_Fix ${{ steps.notes.outputs.version }}
+          name: ${{ steps.notes.outputs.release_name }}
           body_path: release_notes.md
           files: out/Nobi_Integrity_Fix-${{ steps.notes.outputs.version }}.zip
           draft: false
-          prerelease: false
+          prerelease: ${{ steps.notes.outputs.is_prerelease == 'true' }}
 
       - name: Post Android M3 Card to Telegram Channel
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -82,10 +109,11 @@ jobs:
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           TG_CHAT_VAR: ${{ vars.TG_CHAT_ID }}
           RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || steps.notes.outputs.version }}
+          CARD_KIND: ${{ steps.notes.outputs.card_kind }}
         run: |
           if [ -z "$TG_BOT_TOKEN" ]; then
             echo "SKIP: TG_BOT_TOKEN secret not set."
             exit 0
           fi
           pip install --quiet pillow
-          python3 .github/scripts/tg_m3_post.py --kind release --theme dark --release-tag "$RELEASE_TAG"
+          python3 .github/scripts/tg_m3_post.py --kind "$CARD_KIND" --theme dark --release-tag "$RELEASE_TAG"

@@ -42,7 +42,19 @@ git tag v1.0.8
 git push origin main --tags
 ```
 
-## 4. Post-Release Automation
+## 4. Pre-Release Flow (Optional, Before Stable)
+
+While testing `v1.0.8` on `dev`, you can publish a **GitHub Pre-Release** + **Amber Beta Telegram card** without affecting `main/update.json` stable OTA:
+
+```bash
+git checkout dev
+git tag v1.0.8-beta.1
+git push origin v1.0.8-beta.1
+```
+
+`release.yml` automatically detects `*-alpha*`, `*-beta*`, and `*-rc*` suffixes matching `module/module.prop`'s base version, sets `prerelease: true`, and posts `--kind prerelease` (Amber Beta card) to Telegram. You can also dispatch it manually from **Actions → Telegram M3 Broadcast Card** with `kind=prerelease` and `release_tag=v1.0.8-beta.1`.
+
+## 5. Post-Release Automation
 
 - `release.yml` runs `sh -n`, `build.py`, `verify.py`, extracts `## v1.0.8` from `changelog.md`, publishes `out/Nobi_Integrity_Fix-v1.0.8.zip` to GitHub Releases, and posts a dark M3 release card to Telegram if `TG_BOT_TOKEN` is configured.
 - Verify the GitHub Release asset downloads cleanly and `update.json` resolves on `main`.

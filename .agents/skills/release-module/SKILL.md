@@ -25,4 +25,4 @@ Follow [`docs/RELEASING.md`](../../../docs/RELEASING.md) to keep version metadat
    git commit -m "release: <ver> — <short summary>"
    git tag <ver>
    ```
-4. **Confirm automation:** `.github/workflows/release.yml` builds and attaches `out/Nobi_Integrity_Fix-<ver>.zip` to GitHub Releases and invokes `.github/scripts/tg_m3_post.py` if `TG_BOT_TOKEN` is set.
+4. **Confirm automation:** `.github/workflows/release.yml` builds and attaches `out/Nobi_Integrity_Fix-<ver>.zip` to GitHub Releases and invokes `.github/scripts/tg_m3_post.py` if `TG_BOT_TOKEN` is set. Tags matching `<ver>-alpha*`, `<ver>-beta*`, or `<ver>-rc*` automatically publish with `prerelease: true` and `--kind prerelease` (Amber Beta card).
