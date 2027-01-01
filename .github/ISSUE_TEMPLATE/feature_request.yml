@@ -1,0 +1,43 @@
+name: Feature Request
+description: Suggest an improvement to the module, WebUI, Doctor checks, or docs
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What limitation or pain point does this solve?
+      placeholder: Describe the use case...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How should this work (CLI, WebUI tab, Doctor check, docs, etc.)?
+      placeholder: Describe the desired behavior...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Module runtime / shell scripts
+        - WebUI
+        - Keybox / CRL / PIF profiles
+        - Bootloop Guard / Doctor / logs
+        - Build / CI / documentation
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Links, screenshots, or compatibility notes (Android version, root manager, Zygisk).
+    validations:
+      required: false

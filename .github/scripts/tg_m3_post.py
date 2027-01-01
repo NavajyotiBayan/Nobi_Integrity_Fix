@@ -68,7 +68,7 @@ CARD_PRESETS = {
         "subtitle": "TEESimulator-RS · PlayIntegrityFork · Android 10-17",
         "tiers": [("BASIC", True), ("DEVICE", True), ("STRONG", True)],
         "tier_sub": "SUPPORTED TIER",
-        "footer_left": "NAVAJYOTI BAYAN · GPL-3.0",
+        "footer_left": "@NavajyotiBayan · GPL-3.0",
         "footer_right": "KSU / APATCH / MAGISK",
         **_SAPPHIRE_THEME,
     },

@@ -19,9 +19,28 @@ __pycache__/
 *.log
 *.tmp
 *.bak
+*.orig
+*.rej
+release_notes.md
+release_env.txt
+
+# Test & coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Module output zip
 out/
+
+# Local secrets & key material (never commit)
+keybox.xml
+restore_keybox.sh
+*.pem
+*.key
+*.p12
+*.jks
+.env
+.env.*
 
 # Local repomix bundles
 repomix-output.*
