@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.8 (1008)
+
+- **With Zygisk Next, MeowZygisk, ReZygisk, NeoZygisk, NyaZygisk, OnyxZygisk and any Pixel profile, you can get STRONG integrity**
+
 ## v1.0.7 (1007)
 
 - **New Root Manager module card banner (Hardware TEE Silicon Die · Cobalt + Mint)**

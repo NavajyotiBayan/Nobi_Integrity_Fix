@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Nobi Integrity Fix - Target Applications Controller v1.0.7
+# Nobi Integrity Fix - Target Applications Controller v1.0.8
 # Author: NavajyotiBayan
 # Manages /data/adb/tricky_store/nobi/apps.map and nobi/packages,
 # then atomically triggers build_target_txt.sh.

@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Nobi_Integrity_Fix — killpi.sh (v1.0.7)
+# Nobi_Integrity_Fix — killpi.sh (v1.0.8)
 # Replaced with clean_gms.sh wrapper for deep DroidGuard cache purge.
 
 case "$0" in

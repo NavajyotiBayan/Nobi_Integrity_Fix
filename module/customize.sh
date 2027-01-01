@@ -68,7 +68,7 @@ fi
 
 # ── Modern Minimalist Installation UI ─────────────────────
 ui_print " "
-ui_print "╭── NOBI INTEGRITY FIX · ${VERSION:-v1.0.7} ────────"
+ui_print "╭── NOBI INTEGRITY FIX · ${VERSION:-v1.0.8} ────────"
 ui_print "│  Hardware Keystore & Strong Play Shield"
 ui_print "│  Author   : NavajyotiBayan"
 ui_print "╰─────────────────────────────────────"
