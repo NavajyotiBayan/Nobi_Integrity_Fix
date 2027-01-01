@@ -28,6 +28,7 @@ On Windows PowerShell (when `sh` is not on `PATH`), run POSIX checks with `"C:\P
 - **Never commit secrets or artifacts:** `keybox.xml`, `restore_keybox.sh`, `*.pem`, `*.key`, `*.p12`, `*.jks`, tokens, or `out/`.
 - **Do not weaken redaction** in `module/collect_logs.sh`, `module/boot_guard.sh`, `module/keybox_fetch.sh` (`_LOG_URL`), `module/webroot/main.js` (`sanitizeSecrets()`), or `as_store.sh dump`.
 - **Version lockstep:** `module/module.prop`, `update.json`, `changelog.md`, `NOTICE`/`module/NOTICE` heading, `README.md`, `module/webroot/index.html`, and `module/webroot/main.js` must match.
+- **Branch workflow:** Always do development, testing, and pre-release tags (`<ver>-alpha`/`-beta`/`-rc`) on `dev` first. Only merge `dev` → `main` via PR and tag the final `vX.Y.Z` release after CI and real-device testing pass.
 
 ## References & Skills
 
