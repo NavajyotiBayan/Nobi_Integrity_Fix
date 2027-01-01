@@ -94,7 +94,7 @@ ENGINE_PROC=TEESimulator
 
 {
 echo "Nobi_Integrity_Fix diagnostic log"
-echo "generated: $(date 2>/dev/null)"
+echo "generated: $(date -u 2>/dev/null)"
 
 sec "Module"
 grep -E '^(name|version|versionCode|description)=' "$MODDIR/module.prop" 2>/dev/null
@@ -236,7 +236,7 @@ ZP=""
 for f in $(engine_pif_targets 2>/dev/null) "$CFG/pif.prop" /data/adb/pif.prop; do
     [ -f "$f" ] || continue
     [ -z "$ZP" ] && ZP="$f"
-    echo "$(sha < "$f" | cut -c1-12)  $(stat -c '%y %s' "$f" 2>/dev/null)  $f"
+    echo "$(sha < "$f" | cut -c1-12)  $(TZ=UTC stat -c '%y %s' "$f" 2>/dev/null)  $f"
 done
 if [ -n "$ZP" ] && [ -s "$ZP" ]; then echo "--- $ZP"; cat "$ZP"; else echo "no fingerprint prop file present"; fi
 echo "--- spoof.conf (user overrides)"; if [ -s "$AS_SPOOF" ]; then cat "$AS_SPOOF"; else echo "none"; fi
@@ -400,10 +400,17 @@ echo ""
 echo "===== end ====="
 } | {
     _tok=$(command -v as_get >/dev/null 2>&1 && as_get github_token 2>/dev/null)
-    CL_AK="$_cfg_apikey" CL_TK="$_tok" CL_URL="$_cfg_url" awk '
-        function redact_all(line, sec, rep,   out, slen, idx) {
+    _repo_norm=$(printf '%s' "$_cfg_repo" | sed -E 's#^https?://github\.com/##; s#/+$##; s#\.git$##; s#/+$##')
+    _url_base=$(printf '%s' "$_cfg_url" | sed -E 's/[?#].*$//')
+    _url_host=$(printf '%s' "$_cfg_url" | sed -E 's#^[a-zA-Z]+://##; s#/.*$##; s#:.*$##')
+    case "$_url_host" in
+        github.com|raw.githubusercontent.com|api.github.com|gitlab.com|android.googleapis.com|"") _url_host="" ;;
+    esac
+    CL_AK="$_cfg_apikey" CL_TK="$_tok" CL_URL="$_cfg_url" CL_URL_BASE="$_url_base" CL_URL_HOST="$_url_host" CL_REPO="$_cfg_repo" CL_REPO_NORM="$_repo_norm" awk '
+        function redact_all(line, sec, rep, minlen,   out, slen, idx) {
             slen = length(sec)
-            if (slen < 6) return line
+            if (minlen < 1) minlen = 6
+            if (slen < minlen) return line
             out = ""
             while ((idx = index(line, sec)) > 0) {
                 out = out substr(line, 1, idx - 1) rep
@@ -411,10 +418,32 @@ echo "===== end ====="
             }
             return out line
         }
+        function redact_url_base(line, base, rep,   out, blen, idx, rest, endlen) {
+            blen = length(base)
+            if (blen < 8) return line
+            out = ""
+            while ((idx = index(line, base)) > 0) {
+                out = out substr(line, 1, idx - 1) rep
+                rest = substr(line, idx + blen)
+                if (substr(rest, 1, 1) == "?" || substr(rest, 1, 1) == "#") {
+                    if (match(rest, /[[:space:]'\''"),]/)) {
+                        rest = substr(rest, RSTART)
+                    } else {
+                        rest = ""
+                    }
+                }
+                line = rest
+            }
+            return out line
+        }
         BEGIN {
             ak = ENVIRON["CL_AK"]
             tk = ENVIRON["CL_TK"]
             cu = ENVIRON["CL_URL"]
+            cb = ENVIRON["CL_URL_BASE"]
+            ch = ENVIRON["CL_URL_HOST"]
+            rp = ENVIRON["CL_REPO"]
+            rn = ENVIRON["CL_REPO_NORM"]
             in_pk = 0
             in_pem = 0
         }
@@ -437,9 +466,13 @@ echo "===== end ====="
                 print "[REDACTED_PRIVATE_KEY]"
                 next
             }
-            $0 = redact_all($0, ak, "[REDACTED_API_KEY]")
-            $0 = redact_all($0, tk, "[REDACTED_TOKEN]")
-            $0 = redact_all($0, cu, "[REDACTED_URL]")
+            $0 = redact_all($0, ak, "[REDACTED_API_KEY]", 6)
+            $0 = redact_all($0, tk, "[REDACTED_TOKEN]", 6)
+            $0 = redact_all($0, cu, "[REDACTED_URL]", 8)
+            $0 = redact_url_base($0, cb, "[REDACTED_URL]")
+            $0 = redact_all($0, ch, "[CUSTOM_HOST]", 4)
+            $0 = redact_all($0, rp, "[REDACTED_REPO]", 3)
+            $0 = redact_all($0, rn, "[REDACTED_REPO]", 3)
             print
         }
     '

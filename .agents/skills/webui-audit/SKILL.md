@@ -16,7 +16,7 @@ The WebUI is a self-contained 5-tab Material Design 3 control center (`Home`, `K
    - Confirm no stale handlers reference removed elements.
 3. **Audit root shell bridge calls:**
    - Reuse the existing helpers in `module/webroot/main.js` (`shq()`, `ksuExec()`, `ksuExecDeferred()`, `execStoreCmd()`) and single-quote or strictly sanitize any user-supplied strings (package names, paths, URLs, profile fields, XML text) passed to shell commands — never interpolate unescaped input.
-   - Mask secrets (`github_token`, `keybox_api_key`, `keybox_url`) via `sanitizeSecrets()` and route config reads/writes through `as_store.sh`.
+   - Mask secrets (`github_token`, `keybox_api_key`) via `sanitizeSecrets()` and route config reads/writes through `as_store.sh`. Do not rely on `sanitizeSecrets()` to mask an opaque `keybox_url` without query parameters—omit `keybox_url` from output, or extend `sanitizeSecrets()` to mask the configured URL first.
 4. **Preserve unified status thresholds & themes:**
    - Green: valid, CRL clean, `> 3` days remaining.
    - Yellow: valid, `0–3` days remaining.

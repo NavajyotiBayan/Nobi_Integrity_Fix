@@ -63,7 +63,7 @@ Overrides numeric `PlayIntegrityFork` spoof flags enforced by `engine_enforce_sp
 | `keybox.xml` | `/data/adb/tricky_store/` | Active hardware attestation keybox (never committed to git) |
 | `target.txt` | `/data/adb/tricky_store/` | Generated target package list (`!` = hardware generate mode) |
 | `security_patch.txt` | `/data/adb/tricky_store/` | Attested security patch levels for `TEESimulator-RS` |
-| `pif.prop` / `custom.pif.prop` | `/data/adb/tricky_store/` | Active Play Integrity fingerprint |
+| `pif.prop` / `custom.pif.prop` | `/data/adb/modules/tricky_store/` *(active)* | Active Play Integrity fingerprint read by Zygisk; copies under `/data/adb/tricky_store/` are secondary and may be stale after an import or profile pick |
 
 ## GitHub Actions Secrets & Variables
 
