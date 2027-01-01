@@ -9,7 +9,8 @@ body:
         Please export logs first and attach the `.txt` file below.
         - **If device boots:** Open WebUI → **Export Logs** (saves `/sdcard/Nobi_Integrity_Fix-log-*.txt`)
         - **After Bootloop Guard recovery:** Attach `/sdcard/Download/Nobi_Crash_Report_*.txt`
-        - **Never upload `keybox.xml`, private keys, or personal tokens.**
+        - **Never upload `keybox.xml`, backup `.tar.gz` archives, private keys, or personal tokens.**
+        - Delete exported `.txt` logs from `/sdcard/` or `/sdcard/Download/` once you've attached them, and skim them before posting.
 
   - type: dropdown
     id: issue_type
@@ -28,7 +29,7 @@ body:
     id: module_version
     attributes:
       label: Module Version
-      placeholder: e.g. v1.0.1
+      placeholder: e.g. v1.0.7
     validations:
       required: true
 

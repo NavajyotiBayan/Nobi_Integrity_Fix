@@ -36,6 +36,9 @@ jobs:
       - name: Verify archive integrity & permissions
         run: python3 verify.py
 
+      - name: Run repository integrity tests
+        run: python3 -m unittest discover -s tests -v
+
       - name: Extract release notes from changelog
         id: notes
         run: |

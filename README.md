@@ -30,6 +30,7 @@
   - [WebUI Showcase](#webui-showcase)
 - [Module Action (`action.sh`) & Self-Healing](#module-action-actionsh--self-healing)
 - [Build & Verify From Source](#build--verify-from-source)
+- [Documentation & Project Layout](#documentation--project-layout)
 - [Troubleshooting](#troubleshooting)
 - [Credits & License](#credits--license)
 
@@ -138,7 +139,7 @@ All UI assets inside `module/webroot/` are completely self-contained and offline
 
 | Tab | Capabilities |
 | :--- | :--- |
-| **Home** | • Auto-detected header (`<Device> · Android <Ver> · <Root Manager>`) supporting KernelSU, KernelSU-Next, SukiSU, APatch, and Magisk<br>• Semantic verdict hero with `Verify Play Integrity` and `Flush GMS` buttons<br>• Quick strip (`Sync Keybox`, `Check CRL`, `Export Logs`, `Join Telegram`)<br>• **6-Point Pipeline Health Doctor** (`SELinux`, `Boot AVB0`, `keystore2`, `TEE / Watch`, `Patch Sync`, `Keybox CRL`) with one-tap **Auto-Fix** actions<br>• Modal **Console Drawer** (`Live` / `Boot` / `Fetch` / `Scrub` logs) |
+| **Home** | • Auto-detected header (`<Device> · Android <Ver> · <Root Manager>`) supporting KernelSU, KernelSU-Next, SukiSU, APatch, and Magisk<br>• Semantic verdict hero with `Verify Play Integrity` and `Flush GMS` buttons<br>• Quick strip (`Sync Keybox`, `Check CRL`, `Export Logs`, `Join Telegram`)<br>• **6-Point Pipeline Health Doctor** (`SELinux`, `Boot AVB0`, `keystore2`, `TEE / Watch`, `Patch Sync`, `Keybox CRL`) with one-tap **Auto-Fix** actions<br>• Modal **Console Drawer** (`Live` / `Boot` / `Crash` / `Fetch` / `Scrub` logs) |
 | **Keybox** | • `24h` Cloud Shield cadence card + `Sync Cloud Keybox Now`<br>• **Auto Keybox Sync** & **Custom Local Keybox Mode** lock switches<br>• Promoted **Manual Keybox Setup** (device `.xml` picker + raw XML paste)<br>• Pure-JS **X.509 ASN.1 Inspector** (algorithm badges, Subject, Root CA, Serial, expiry days left)<br>• Live **Google CRL Check** & **Rotate Backup** (`keybox_backup.xml`) |
 | **Profiles** | • **Online Canary Fetch** querying current Google Android Canary/QPR Beta fingerprints (defaulting to **Google Pixel Tablet (`tangorpro`) [STRONG]** or **Google Pixel 11 series**)<br>• **Profile Parameters** form/raw editor & `.pif.prop` / `.pif.json` importer<br>• Per-partition security patch overrides (`system`, `vendor`, `boot` → `security_patch.txt`) |
 | **Targets** | • **Safe Target Architecture** enforcing `!` on Play Store, GMS, and GSF while leaving fintech/UPI/banking apps `Off`<br>• Category filters (`All 3rd Party`, `Active`, `Banking & UPI`, `Detectors`, `System`) + live search<br>• Per-app mode cycling (`Off` → `Auto` → `Gen !`), custom package adder, and per-app secondary `.xml` keybox routing |
@@ -193,7 +194,7 @@ Running the module **Action** (or `su -c sh /data/adb/modules/tricky_store/actio
 1. **Target Whitelist**: Repairs missing `com.google.android.gms!`, `com.android.vending!`, `com.google.android.gsf!` entries while preserving Safe Mode.
 2. **Keybox Certificate Health**: Validates `keybox.xml`, triggers remote Cloud Shield sync if missing/invalid (when unlocked), checks Google CRL, and rotates to `keybox_backup.xml` on revocation.
 3. **Spoof Identity Matrix**: Ensures an active Pixel Tablet (`tangorpro`, Android 17 `DP11`, SDK 33) or custom PIF identity and synchronizes `security_patch.txt`.
-4. **Keystore Interception**: Confirms `TEESimulator-RS` is alive and hooked into `keystore2`, restarting it cleanly if needed.
+4. **Keystore Interception**: Enforces active spoof flags (`engine_enforce_spoof`), runs `sync_patch.sh` to align `security_patch.txt`, and prints the active engine/patch level.
 5. **Service Recycling**: Purges DroidGuard/attestation caches (`as_killpi`) and primes a fresh Play Integrity check.
 
 All module state, logs, backups, and config live locally in `/data/adb/tricky_store/nobi/` (`0700`/`0600`), and diagnostic log exports redact tokens, API keys, URL query secrets, and keybox private keys automatically.
@@ -206,16 +207,33 @@ Prerequisites: Python `3.10+` and POSIX `sh`.
 
 ```bash
 # 1. Check POSIX shell syntax across all module scripts
-for f in module/*.sh module/daemon; do sh -n "$f"; done
+( for f in module/*.sh module/daemon module/META-INF/com/google/android/update-binary; do sh -n "$f" || exit 1; done )
 
 # 2. Build deterministic flashable archive (out/Nobi_Integrity_Fix-v1.0.7.zip)
 python3 build.py
 
 # 3. Verify archive CRC, POSIX modes, LF endings, and installer completeness
 python3 verify.py
+
+# 4. Run repository integrity checks (versions, NOTICE sync, WebUI offline/DOM checks)
+python3 -m unittest discover -s tests -v
 ```
 
 `verify.py` confirms `SUCCESS: Module verification passed; ready for flashing.` with zero path-traversal, CRLF, or permission issues.
+
+---
+
+## Documentation & Project Layout
+
+| Resource | Purpose |
+| :--- | :--- |
+| [`docs/README.md`](docs/README.md) | Documentation hub and annotated repository map |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Boot/runtime lifecycle, on-device storage layout, and full `module/` script catalog |
+| [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | Reference for `nobi/config`, `nobi/spoof.conf`, runtime files, and CI secrets |
+| [`docs/RELEASING.md`](docs/RELEASING.md) | Version-bump, verification, tagging, and release-automation checklist |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Contribution guidelines, required checks, and community standards |
+| [`SECURITY.md`](SECURITY.md) | Private vulnerability disclosure and local redaction guarantees |
+| [`AGENTS.md`](AGENTS.md) · [`.agents/skills/`](.agents/skills/) | Repository rules and task runbooks for AI coding agents |
 
 ---
 

@@ -5,9 +5,8 @@
 # issue. Deliberately does NOT include the keybox contents (it holds private
 # keys) — only its name, size, hash and shape. The spoofed Pixel fingerprint IS
 # included: it is fake by design and is exactly what a support request needs.
-# Nothing here reads the serial, IMEI, Android ID or accounts; the teesim
-# config.json identity fields are redacted. What the bundle does reveal is the
-# list of targeted apps (target.txt), i.e. which banking apps are installed.
+# Nothing here reads the serial, IMEI, Android ID or accounts; private custom
+# keybox URLs, GitHub repo names, timezone, and non-core target apps are masked.
 #
 # Run it three ways:
 #   - the "Collect logs" button in the WebUI (KSU / APatch / the standalone app)
@@ -95,7 +94,7 @@ ENGINE_PROC=TEESimulator
 
 {
 echo "Nobi_Integrity_Fix diagnostic log"
-echo "generated: $(date 2>/dev/null)"
+echo "generated: $(date -u 2>/dev/null)"
 
 sec "Module"
 grep -E '^(name|version|versionCode|description)=' "$MODDIR/module.prop" 2>/dev/null
@@ -153,7 +152,7 @@ props ro.boot.verifiedbootstate ro.boot.flash.locked ro.boot.vbmeta.device_state
       ro.boot.warranty_bit ro.is_ever_orange ro.debuggable ro.secure ro.adb.secure \
       ro.crypto.state ro.boot.mode ro.bootmode
 echo "--- clock (a wrong clock breaks TLS to the mirror and attestation validity)"
-echo "utc: $(date -u 2>/dev/null)  epoch: $(date +%s 2>/dev/null)  build.date.utc: $(getprop ro.build.date.utc)  tz: $(getprop persist.sys.timezone)"
+echo "utc: $(date -u 2>/dev/null)  epoch: $(date +%s 2>/dev/null)  build.date.utc: $(getprop ro.build.date.utc)"
 [ "$(date +%s 2>/dev/null || echo 0)" -lt "$(getprop ro.build.date.utc 2>/dev/null || echo 0)" ] 2>/dev/null && echo "CLOCK IS BEHIND THE ROM BUILD DATE"
 echo "uptime: $(cut -d' ' -f1 /proc/uptime 2>/dev/null)s  boot_completed: $(getprop sys.boot_completed)"
 
@@ -237,7 +236,7 @@ ZP=""
 for f in $(engine_pif_targets 2>/dev/null) "$CFG/pif.prop" /data/adb/pif.prop; do
     [ -f "$f" ] || continue
     [ -z "$ZP" ] && ZP="$f"
-    echo "$(sha < "$f" | cut -c1-12)  $(stat -c '%y %s' "$f" 2>/dev/null)  $f"
+    echo "$(sha < "$f" | cut -c1-12)  $(TZ=UTC stat -c '%y %s' "$f" 2>/dev/null)  $f"
 done
 if [ -n "$ZP" ] && [ -s "$ZP" ]; then echo "--- $ZP"; cat "$ZP"; else echo "no fingerprint prop file present"; fi
 echo "--- spoof.conf (user overrides)"; if [ -s "$AS_SPOOF" ]; then cat "$AS_SPOOF"; else echo "none"; fi
@@ -267,10 +266,15 @@ else
     echo "no keybox.xml present"
 fi
 
-sec "Target list (count + first 15)"
+sec "Target list (count + core/detector entries)"
 if [ -s "$CFG/target.txt" ]; then
-    echo "apps: $(grep -cvE '^[[:space:]]*$' "$CFG/target.txt")"
-    grep -vE '^[[:space:]]*$' "$CFG/target.txt" | head -15
+    _tgt_total=$(grep -cvE '^[[:space:]]*$' "$CFG/target.txt")
+    _core_re='^(com\.google\.android\.gms|com\.android\.vending|com\.google\.android\.gsf|gr\.nikolasspyr\.integritycheck|io\.github\.vvb2060\.keyattestation|com\.eltavine\.duckdetector|com\.henrikherzig\.playintegritychecker|rikka\.safetynetchecker|icu\.nullptr\.nativetest|com\.scottyab\.rootbeer\.sample|com\.anu\.developers3k\.rootchecker|com\.joeykrim\.rootcheck)([!?]?)$'
+    _core_cnt=$(grep -E "$_core_re" "$CFG/target.txt" 2>/dev/null | wc -l | tr -d ' ')
+    _other_cnt=$((_tgt_total - ${_core_cnt:-0}))
+    [ "$_other_cnt" -lt 0 ] && _other_cnt=0
+    echo "apps: $_tgt_total (non-core app names redacted: $_other_cnt)"
+    grep -E "$_core_re" "$CFG/target.txt" 2>/dev/null || true
     # build_target_txt.sh forces these three; missing = the keybox never applies to GMS.
     echo "--- Play Integrity core entries"
     grep -nE '^(com\.google\.android\.gms|com\.android\.vending|com\.google\.android\.gsf)' "$CFG/target.txt" || echo "GMS/Vending/GSF NOT in target.txt"
@@ -285,9 +289,10 @@ echo "--- ours ($AS_DIR)"
 ls -la "$AS_DIR" 2>/dev/null
 echo "--- settings (effective value: stored, else default)"
 sh "$MODDIR/as_store.sh" dump 2>/dev/null | sed -E \
-    -e 's/github_token=.*/github_token=[PROTECTED]/' \
-    -e 's/keybox_api_key=.*/keybox_api_key=[PROTECTED]/' \
-    -e 's/keybox_url=.*/keybox_url=[PROTECTED]/' \
+    -e 's/github_repo=.+/github_repo=[PROTECTED]/' \
+    -e 's/github_token=.+/github_token=[PROTECTED]/' \
+    -e 's/keybox_api_key=.+/keybox_api_key=[PROTECTED]/' \
+    -e 's/keybox_url=.+/keybox_url=[PROTECTED]/' \
     -e 's/([?&]secret=)[^&[:space:]]+/\1[REDACTED]/g'
 echo "--- state"
 cat "$AS_STATE" 2>/dev/null || echo "none"
@@ -303,18 +308,22 @@ done
 # AOSP ROMs, which is what leaves them with no keybox on first boot. (getent
 # does not exist on Android; busybox nslookup has no timeout of its own.)
 HOST=$(echo "$KEY_HOST" | sed -e 's#^[a-z]*://##' -e 's#/.*##' -e 's#:.*##')
+LOG_HOST="$HOST"
+if [ -n "${KEYBOX_BASE_URL:-}" ] || [ -n "$_cfg_url" ]; then
+    LOG_HOST="[CUSTOM_HOST]"
+fi
 if [ -n "$BB" ] && bounded 6 "$BB" nslookup "$HOST" >/dev/null 2>&1; then
-    echo "dns $HOST: ok (via nslookup)"
+    echo "dns $LOG_HOST: ok (via nslookup)"
 elif bounded 6 ping -c1 -W2 "$HOST" >/dev/null 2>&1; then
-    echo "dns $HOST: ok (via ping)"
+    echo "dns $LOG_HOST: ok (via ping)"
 else
-    echo "dns $HOST: FAIL — cannot resolve (resolver not up / blocked)"
+    echo "dns $LOG_HOST: FAIL — cannot resolve (resolver not up / blocked)"
 fi
 # actual keybox fetch, one attempt per engine, with timing — shows which
 # downloader works on this ROM and how long it takes. Each downloader's -T is
 # an IDLE timeout, so the outer cap is what keeps a dead route from hanging us.
 NT="$AS_TMP/netcheck.$$"; [ -d "$AS_TMP" ] || NT="/data/local/tmp/.asnetcheck.$$"
-mkdir -p "$NT"; trap 'rm -rf "$NT"' EXIT INT TERM
+mkdir -p "$NT"; chmod 700 "$NT" 2>/dev/null; trap 'rm -rf "$NT"' EXIT INT TERM
 test_engine() {
     _name="$1"; shift
     _t0=$(date +%s 2>/dev/null)
@@ -329,7 +338,13 @@ test_engine() {
 }
 if [ -n "$_cfg_apikey" ] && [ "$KURL" = "$_cfg_url" ]; then
     [ -n "$BB" ] && test_engine "busybox-wget" "$BB" wget -q -T 5 --header="X-API-Key: $_cfg_apikey" -O "$NT/out" "$KURL"
-    command -v curl >/dev/null 2>&1 && test_engine "curl       " curl -fsSL --connect-timeout 5 --max-time 8 -H "X-API-Key: $_cfg_apikey" -o "$NT/out" "$KURL"
+    if command -v curl >/dev/null 2>&1; then
+        _esc_ak=$(printf '%s' "$_cfg_apikey" | sed 's/\\/\\\\/g; s/"/\\"/g')
+        ( umask 077 && printf 'header = "X-API-Key: %s"\n' "$_esc_ak" > "$NT/curl.cfg" )
+        test_engine "curl       " curl -fsSL --connect-timeout 5 --max-time 8 -K "$NT/curl.cfg" -o "$NT/out" "$KURL"
+        rm -f "$NT/curl.cfg"
+        unset _esc_ak
+    fi
     command -v wget >/dev/null 2>&1 && test_engine "wget       " wget -q -T 5 --header="X-API-Key: $_cfg_apikey" -O "$NT/out" "$KURL"
 else
     [ -n "$BB" ] && test_engine "busybox-wget" "$BB" wget -q -T 5 -O "$NT/out" "$KURL"
@@ -385,10 +400,17 @@ echo ""
 echo "===== end ====="
 } | {
     _tok=$(command -v as_get >/dev/null 2>&1 && as_get github_token 2>/dev/null)
-    CL_AK="$_cfg_apikey" CL_TK="$_tok" awk '
-        function redact_all(line, sec, rep,   out, slen, idx) {
+    _repo_norm=$(printf '%s' "$_cfg_repo" | sed -E 's#^https?://github\.com/##; s#/+$##; s#\.git$##; s#/+$##')
+    _url_base=$(printf '%s' "$_cfg_url" | sed -E 's/[?#].*$//')
+    _url_host=$(printf '%s' "$_cfg_url" | sed -E 's#^[a-zA-Z]+://##; s#/.*$##; s#:.*$##')
+    case "$_url_host" in
+        github.com|raw.githubusercontent.com|api.github.com|gitlab.com|android.googleapis.com|"") _url_host="" ;;
+    esac
+    CL_AK="$_cfg_apikey" CL_TK="$_tok" CL_URL="$_cfg_url" CL_URL_BASE="$_url_base" CL_URL_HOST="$_url_host" CL_REPO="$_cfg_repo" CL_REPO_NORM="$_repo_norm" awk '
+        function redact_all(line, sec, rep, minlen,   out, slen, idx) {
             slen = length(sec)
-            if (slen < 6) return line
+            if (minlen < 1) minlen = 6
+            if (slen < minlen) return line
             out = ""
             while ((idx = index(line, sec)) > 0) {
                 out = out substr(line, 1, idx - 1) rep
@@ -396,9 +418,32 @@ echo "===== end ====="
             }
             return out line
         }
+        function redact_url_base(line, base, rep,   out, blen, idx, rest, endlen) {
+            blen = length(base)
+            if (blen < 8) return line
+            out = ""
+            while ((idx = index(line, base)) > 0) {
+                out = out substr(line, 1, idx - 1) rep
+                rest = substr(line, idx + blen)
+                if (substr(rest, 1, 1) == "?" || substr(rest, 1, 1) == "#") {
+                    if (match(rest, /[[:space:]'\''"),]/)) {
+                        rest = substr(rest, RSTART)
+                    } else {
+                        rest = ""
+                    }
+                }
+                line = rest
+            }
+            return out line
+        }
         BEGIN {
             ak = ENVIRON["CL_AK"]
             tk = ENVIRON["CL_TK"]
+            cu = ENVIRON["CL_URL"]
+            cb = ENVIRON["CL_URL_BASE"]
+            ch = ENVIRON["CL_URL_HOST"]
+            rp = ENVIRON["CL_REPO"]
+            rn = ENVIRON["CL_REPO_NORM"]
             in_pk = 0
             in_pem = 0
         }
@@ -421,8 +466,13 @@ echo "===== end ====="
                 print "[REDACTED_PRIVATE_KEY]"
                 next
             }
-            $0 = redact_all($0, ak, "[REDACTED_API_KEY]")
-            $0 = redact_all($0, tk, "[REDACTED_TOKEN]")
+            $0 = redact_all($0, ak, "[REDACTED_API_KEY]", 6)
+            $0 = redact_all($0, tk, "[REDACTED_TOKEN]", 6)
+            $0 = redact_all($0, cu, "[REDACTED_URL]", 8)
+            $0 = redact_url_base($0, cb, "[REDACTED_URL]")
+            $0 = redact_all($0, ch, "[CUSTOM_HOST]", 4)
+            $0 = redact_all($0, rp, "[REDACTED_REPO]", 3)
+            $0 = redact_all($0, rn, "[REDACTED_REPO]", 3)
             print
         }
     '

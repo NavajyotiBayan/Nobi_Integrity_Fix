@@ -399,23 +399,14 @@ fi
 # kick running banking apps for cosmetic refreshes.
 {
     export MODPATH="$MODDIR"
-    # Interval is user-configurable from the WebUI. Default 1h, floor 60s so a
-    # misconfigured 0/-1/garbage can't busy-spin the loop (as_int clamps).
-    #
-    # The wait is counted in slices rather than slept in one go: `sleep "$(as_int
-    # interval_sec)"` read the setting once, at the START of the wait, so turning
-    # 60 minutes into 1 still sat out the rest of the hour and the new interval
-    # looked like it had been ignored. A slice is at most 60s — the shortest
-    # interval that can be set — so a change is picked up within a minute, and
-    # the time already waited counts towards the new interval, which makes a
-    # shortened one fire at once.
+    # Interval defaults to (and is clamped to a minimum of) 86400s (24h) below;
+    # only shortened to 300s-21600s backoff while keybox.xml is missing.
     #
     # The interval is read once, when the wait starts - and the wait is dropped
     # the moment it changes, because whoever writes the setting tells us
     # (as_store.sh's as_notify -> CONT). It is the way nginx handles a changed
     # config: the daemon does not watch the file, `nginx -s reload` tells it.
-    # Nothing is polled here, so an idle hour costs exactly one wakeup, as it
-    # did before any of this.
+    # Nothing is polled here, so an idle cycle costs exactly one wakeup.
     #
     # The sleep runs in the background and is waited on: a shell only runs a
     # trap once the foreground child is done, so a plain `sleep 3600` would
